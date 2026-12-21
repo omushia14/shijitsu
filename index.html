@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>視實</title>
+<meta name="claude:search" content="像素風橫向捲軸互動劇情遊戲的街道原型。玩家操作一個白色方塊角色在人行道上左右走動，角色周圍有一圈固定的視野，圈外會發生怪事，點擊物件會出現字幕。可切換五天的鏡頭縮放與早晚時段，屬於步行模擬、心理恐怖類的小品遊戲。">
+<style>
+@font-face{font-family:PXTC;src:url(f/px_tc.woff2) format('woff2');font-display:block}
+@font-face{font-family:PXJP;src:url(f/px_jp.woff2) format('woff2');font-display:block}
+:root{--ink:#f2f0ea;--dim:rgba(242,240,234,.6);--bar:rgba(10,11,16,.72);--acc:#ffcf5a;--odd:#ff7a6b}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#0b0c10;color:var(--ink);font:24px/1.5 PXTC,"Noto Sans TC",system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:none}
+html[lang=ja] body{font-family:PXJP,"Noto Sans JP",system-ui,sans-serif}
+canvas#scr{position:fixed;inset:0;width:100vw;height:100vh;image-rendering:pixelated;cursor:crosshair}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#hud{font-size:15px;font-family:system-ui,sans-serif;position:fixed;top:12px;left:12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--bar);padding:6px 8px;border-radius:4px;max-width:calc(100vw - 24px)}
+#hud b{font-weight:600;margin-right:6px;white-space:nowrap}
+#hud button{font:inherit;color:var(--ink);background:transparent;border:1px solid rgba(242,240,234,.35);border-radius:3px;min-width:36px;min-height:36px;padding:0 8px;cursor:pointer}
+#hud button[aria-pressed=true]{background:var(--ink);color:#0b0c10;border-color:var(--ink)}
+#hud button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#hud .sep{width:1px;height:24px;background:rgba(242,240,234,.25);margin:0 4px}
+#seen{color:var(--dim);white-space:nowrap}
+#sub{position:fixed;left:50%;bottom:9vh;transform:translateX(-50%);max-width:min(860px,92vw);padding:10px 20px;background:var(--bar);border-radius:0;font-size:24px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none}
+#sub.on{opacity:1}
+#sub.odd{color:var(--odd);animation:jit .18s steps(2) infinite}
+#sub.far{color:var(--dim)}
+@keyframes jit{50%{transform:translateX(calc(-50% + 1px))}}
+#help{display:none;position:fixed;left:12px;bottom:10px;color:var(--dim);font-size:13px;background:var(--bar);padding:4px 8px;border-radius:3px}
+#pad{position:fixed;right:12px;bottom:10px;display:flex;gap:8px}
+#pad button{width:56px;height:56px;font-size:22px;color:var(--ink);background:var(--bar);border:1px solid rgba(242,240,234,.3);border-radius:4px;touch-action:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;color:var(--dim)}
+</style>
+<div id="load">載入素材中…</div>
+<canvas id="scr"></canvas>
+<div id="hud">
+  <b id="lbl">第 1 天 · 早上</b>
+  <span id="days"></span>
+  <span class="sep"></span>
+  <button id="tod" aria-pressed="false">晚上</button>
+  <button id="shuf">重新洗牌</button>
+  <button id="endb">播放結尾</button>
+  <span class="sep"></span>
+  <span id="seen">目擊 0</span>
+</div>
+<div id="sub"></div>
+<style>
+#hud:not(.dbg){display:none}
+#nar{position:fixed;left:50%;bottom:20vh;transform:translateX(-50%);max-width:min(900px,92vw);text-align:center;font-size:24px;color:var(--ink);text-shadow:0 2px 0 #000,0 0 8px rgba(0,0,0,.8);opacity:0;transition:opacity .4s;pointer-events:none}
+#nar.on{opacity:1}
+#ov{position:fixed;inset:0;display:none;place-content:center;justify-items:center;gap:20px;background:#000;color:var(--ink);text-align:center;padding:6vh 6vw;cursor:pointer;transition:opacity .6s}
+#ov.on{display:grid}#ov.fade{opacity:0}
+#ov p{margin:0;font-size:24px;opacity:0;transition:opacity 1s}#ov p.in{opacity:1}
+#ov .big{font-size:48px}#ov .huge{font-size:72px;letter-spacing:.1em}
+#ov .foot{font-size:24px;color:var(--dim);margin-top:24px}
+#ov .ctl{display:grid;grid-template-columns:auto auto;gap:22px 28px;align-items:center;text-align:left}
+.key{display:inline-grid;place-items:center;min-width:44px;height:44px;padding:0 8px;border:4px solid var(--ink);box-shadow:0 4px 0 rgba(242,240,234,.4);margin-right:8px;font-size:24px;line-height:1}
+#title{position:fixed;inset:0;display:none;cursor:pointer}
+#title.on{display:block}
+#title h1{position:absolute;left:0;right:0;top:24vh;margin:0;text-align:center;font-size:96px;font-weight:400;letter-spacing:.15em;text-shadow:0 6px 0 rgba(0,0,0,.55)}
+#title .go{position:absolute;left:0;right:0;top:58vh;text-align:center;font-size:24px;text-shadow:0 2px 0 #000;animation:blink 2.4s steps(2) infinite}
+@keyframes blink{50%{opacity:.35}}
+#title nav{position:absolute;left:0;right:0;top:68vh;display:flex;justify-content:center}
+#title .langs{position:absolute;right:24px;bottom:20px;display:flex;gap:12px}
+.pxb{font:inherit;font-size:24px;color:var(--ink);background:rgba(0,0,0,.55);border:4px solid var(--ink);min-height:48px;padding:0 16px;cursor:pointer}
+.pxb[aria-pressed=true]{background:var(--ink);color:#000}
+.pxb:focus-visible{outline:4px solid var(--acc);outline-offset:2px}
+#gal{position:fixed;inset:0;display:none;background:#0b0c10;overflow:auto;padding:5vh 6vw}
+#gal.on{display:block}
+#gal h2{font-size:48px;font-weight:400;margin:0 0 8px}
+#gal h3{font-size:24px;font-weight:400;color:var(--dim);margin:40px 0 16px}
+#gal .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:24px}
+#gal figure{margin:0;display:grid;gap:10px;justify-items:center}
+#gal .th{width:168px;height:168px;display:grid;place-items:center;background:#16171d;border:4px solid #2a2c35}
+#gal canvas{image-rendering:pixelated}
+#gal figcaption{font-size:24px;text-align:center}
+#gal .no figcaption{color:rgba(242,240,234,.3)}
+#gal .back{position:fixed;right:24px;top:20px}
+#toast{position:fixed;top:24px;left:50%;transform:translateX(-50%);background:#000;border:4px solid var(--acc);color:var(--acc);padding:10px 20px;font-size:24px;opacity:0;transition:opacity .4s;pointer-events:none}
+#toast.on{opacity:1}
+#task{position:fixed;top:20px;right:24px;font-size:24px;color:var(--ink);text-shadow:0 2px 0 #000;padding-left:18px;border-left:4px solid var(--acc);opacity:0;transition:opacity .4s;pointer-events:none}
+#task.on{opacity:1}
+</style>
+<div id="nar"></div>
+<div id="title"><h1 id="ttl"></h1><div class="go" id="tgo"></div><nav><button class="pxb" id="tgal" style="display:none"></button></nav>
+  <div class="langs"><button class="pxb" data-l="zh">中文</button><button class="pxb" data-l="en">English</button><button class="pxb" data-l="ja">日本語</button></div></div>
+<div id="ov"></div>
+<div id="gal"><button class="pxb back" id="gback"></button><h2 id="gtl"></h2><h3 id="gev"></h3><div class="grid" id="gev_g"></div><h3 id="gac"></h3><div class="grid" id="gac_g"></div></div>
+<div id="toast"></div>
+<div id="task"></div>
+<style>
+#end{position:fixed;inset:0;display:none;place-items:center;align-content:center;gap:18px;background:#000;color:var(--ink);text-align:center}
+#end.on{display:grid}#end>*{opacity:0;transition:opacity 1.6s .4s}#end.show>*{opacity:1}
+#end h2{font-size:40px;font-weight:600;margin:0;line-height:1.1}
+#end p{margin:0;color:var(--dim)}
+#end button{font:inherit;color:var(--ink);background:transparent;border:1px solid rgba(242,240,234,.4);border-radius:3px;min-height:44px;padding:0 18px;cursor:pointer;justify-self:center}
+</style>
+<div id="end"><h2>感謝遊玩</h2><p>感謝詞待補</p><button id="home">回到主畫面</button></div>
+<div id="help">← → 或 A D 移動　點擊物件調查　E 上下樓　字幕為暫定文字</div>
+<div id="pad"><span id="pud" style="display:none;gap:8px"><button id="pu" aria-label="向上">▲</button><button id="pd" aria-label="向下">▼</button></span><button id="pe" aria-label="E">E</button><button id="pl" aria-label="向左">◀</button><button id="pr" aria-label="向右">▶</button></div>
+
+<script>
+{
+const N=(p,a,b)=>Array.from({length:b-a+1},(_,i)=>p+(a+i));
+const NAMES=['hero_back_0001','hero_back_0002','hero_back_0003','hero_back_0004','hero_back_0005','hero_back_0006','hero_back_0007','hero_back_0008','hero_front_0001','hero_front_0002','hero_front_0003','hero_front_0004','hero_front_0005','hero_front_0006','hero_front_0007','hero_front_0008','hero_0001','hero_0002','hero_0003','hero_0004','hero_0005','hero_0006','hero_0007','hero_0008','wanted_big','hola','hola_gold','room/backpack','room/alarm','room/lamp','room/book_shelf','room/cloth_shelf','room/working_chair_0004','room/working_table','room/bed_shelf','room/bed_1','room/shoes_shelf','room/eletric_pot','room/top_shelf','room/counter','room/refrige','room/chain_light','room/dinner_chair','room/dinner_table','room/plant','room/house_inside','room/carpet','room/desk','room/family_capture','room/lamp_on_floor','room/shelf','room/sofa','room/tv','room/tvshelf','room/window','lamp_strip_home','warm_glow_home','door_mask','home','win_home','halo_home','gate_mask','halo_bld_far','halo_bld_near','halo_school','win_bld_far','win_bld_near','win_school','school','school_nb','editor','bld_far','bld_near','sky','sky_n','cloud','cloud_n','street','street_sk','grass','grass_flower','bench','bench_sk','trash','trash_lid','trash_sk','wanted','wanted_poop','busstop','busstop_sk','timetable','timetable_sk','graf_sk','vend_sk','vend_empty','vend_gb','vend_de','lamp_sk',
+ ...N('roof',1,4),...N('tree',1,4),...N('leaf',1,4),...N('pira',1,9),...N('graf_w',1,3),...N('graf_e',1,3),...N('vend_d',1,13),...N('vend_n',1,13),...N('vend_rb',1,4),...N('lamp_d',1,6),...N('lamp_n',1,6),...N('lamp_short',1,4)];
+const IMG={};
+const OWN_DAY=/^(lamp_d|lamp_short|vend_d|vend_empty|vend_gb|sky$|cloud$)/;
+const OWN_NIGHT=/^(lamp_n|vend_n|vend_rb|vend_de|sky_n|cloud_n)/;
+
+// world constants (art pixels)
+const L0=-100,R0=500,T0=-80,B0=120,WDW=R0-L0,WDH=B0-T0;
+const WW=400,WH=120,STREET_Y=48,GRASS_Y=36,FEET=92,BACK=86,FRONT=102,WALL_TOP=48,WALL_BOT=84;
+const VIS=[[160,90],[213,120],[213,120],[240,135],[320,180]];
+const MASK=[.55,.55,.45,.38,.3];
+const MAXA=[0,1,3,4,6],SPAWN=[1e9,30,5,4,2.4];
+// outside the cone: blurred (pixel edges lost) plus a light dim, per day; day 1 has no limit
+const BLUR=[0,.7,.7,.75,.8],DIM=[0,.08,.1,.12,.14];
+const HW=6,R=50,VL=95,VA=25*Math.PI/180,NR=12,COSA=Math.cos(VA),AUP=-70*Math.PI/180,ADN=40*Math.PI/180;
+
+const st={mode:'title',lang:'zh',nf:{},scene:'street',balc:false,floor:1,climb:null,fadeAt:0,fadeFn:null,rcy:null,free:false,fy:92,hintAt:0,gust:-9,nextGust:4,day:0,night:false,x:200,dir:1,moving:0,seed:1,objs:[],seen:new Set(),hover:null,t:0};
+const keys={l:false,r:false,u:false,d:false};
+
+// ---------- helpers
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function cv(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c}
+const tintCache=new Map();
+function tinted(name){
+  const own=st.night?OWN_NIGHT.test(name):OWN_DAY.test(name);
+  const img=IMG[name]; if(own) return img;
+  const k=name+(st.night?'n':'d'); if(tintCache.has(k)) return tintCache.get(k);
+  const c=cv(img.width,img.height),x=c.getContext('2d');
+  x.drawImage(img,0,0); tintCanvas(x,img.width,img.height);
+  tintCache.set(k,c); return c;
+}
+function tintCanvas(x,w,h){
+  x.globalCompositeOperation='source-atop';
+  x.fillStyle=st.night?'rgba(18,28,80,.48)':'rgba(255,176,96,.13)';
+  x.fillRect(0,0,w,h); x.globalCompositeOperation='source-over';
+}
+function checker(x,X,Y,W,H){
+  for(let j=0;j<H;j+=2)for(let i=0;i<W;i+=2){x.fillStyle=((i+j)/2)%2?'#575957':'#787878';x.fillRect(X+i,Y+j,2,2)}
+}
+let SKD=null,GLOW=null;
+// distance haze: desaturate (ds) and fade toward the sky colour (k)
+function aerial(name,ds,k){
+  const key='air'+name+st.night;if(tintCache.has(key))return tintCache.get(key);
+  const img=IMG[name],c=cv(img.width,img.height),x=c.getContext('2d');x.drawImage(img,0,0);
+  const d=x.getImageData(0,0,c.width,c.height),p=d.data,sk=st.night?[32,40,54]:[212,225,214],kk=st.night?k+.3:k;
+  for(let i=0;i<p.length;i+=4){const g=.3*p[i]+.59*p[i+1]+.11*p[i+2];
+    for(let j=0;j<3;j++){const v=p[i+j]*(1-ds)+g*ds;p[i+j]=v*(1-kk)+sk[j]*kk}}
+  x.putImageData(d,0,0);tintCache.set(key,c);return c;
+}
+function skDark(){if(!SKD){SKD=cv(WW,72);const x=SKD.getContext('2d');x.drawImage(IMG.street_sk,0,0);x.globalCompositeOperation='source-in';x.fillStyle='#6b5040';x.fillRect(0,0,WW,72)}return SKD}
+function glow(){if(!GLOW){GLOW=cv(41,41);const x=GLOW.getContext('2d'),d=x.createImageData(41,41);
+  for(let j=0;j<41;j++)for(let i=0;i<41;i++){const q=Math.hypot(i-20,j-20),k=(j*41+i)*4,a=q<4?.42:q<8?.24:q<13?.13:q<19?.06:0;d.data[k]=202;d.data[k+1]=216;d.data[k+2]=241;d.data[k+3]=a*255}
+  x.putImageData(d,0,0)}return GLOW}
+const tmp=cv(64,128),tx=tmp.getContext('2d');
+function frame(list,t,fps,hold){const n=list.length;let i=Math.floor(t*fps);i=hold?Math.min(i,n-1):i%n;return list[i]}
+
+// ---------- object types
+const SK={lamp:'lamp_sk',vend:'vend_sk',bench:'bench_sk',trash:'trash_sk',bus:'busstop_sk',time:'timetable_sk',graf:'graf_sk'};
+const GENERIC=[{id:'sketch',min:3,text:'那裡只剩下鉛筆的草稿線。'}];
+const T={
+ lamp:{w:16,h:84,row:'front',name:'路燈',calm:'一支普通的路燈。',
+   an:[{id:'sink',min:2,text:'路燈正一點一點沉進地面。'},...GENERIC]},
+ vend:{w:12,h:22,row:'back',name:'販賣機',calm:'買了一罐飲料。',
+   an:[{id:'empty',min:3,day:1,text:'販賣機的面板一片空白。'},{id:'gb',min:3,day:1,text:'販賣機變成了一台巨大的遊戲機。'},{id:'rb',min:4,night:1,text:'飲料閃著不存在的顏色。'},{id:'de',min:4,night:1,text:'按鈕上的字全換成看不懂的語言。'},...GENERIC]},
+ bench:{w:18,h:10,row:'back',name:'長椅',calm:'長椅，摸起來有點涼。',an:[...GENERIC]},
+ trash:{w:8,h:13,row:'back',name:'垃圾桶',calm:'垃圾桶，蓋子關得好好的。',
+   an:[{id:'lid',min:2,text:'垃圾桶的蓋子自己浮了起來。'},...GENERIC]},
+ bus:{w:5,h:30,row:'front',name:'公車站牌',calm:'公車站。還要等一下。',an:[...GENERIC]},
+ time:{w:9,h:13,row:'front',name:'時刻表',calm:'時刻表。下一班車還要等一下。',an:[...GENERIC]},
+ wanted:{w:5,h:8,row:'wall',name:'尋貓傳單',calm:'一張尋貓傳單，上面印著聯絡電話。',
+   an:[{id:'poop',min:2,text:'傳單上的貓變成了……別的東西。'}]},
+ graf:{w:20,h:12,row:'wall',name:'塗鴉',calm:'牆上的塗鴉寫著 GOOD。',
+   an:[{id:'nope',min:3,text:'塗鴉的字變成了 NOPE。'},{id:'eye',min:3,text:'塗鴉睜開了一隻眼睛，正看著這邊。'},{id:'sketch',min:3,text:'塗鴉只剩下草稿線。'}]},
+ flower:{row:'region',name:'牆上的藤蔓',calm:'牆上的藤蔓。',an:[{id:'flower',min:2,text:'藤蔓上開出了一朵花。'}]},
+ pira:{row:'region',name:'牆上的藤蔓',calm:'牆上的藤蔓。',an:[{id:'pira',min:4,text:'藤蔓裡有東西張開了嘴。'}]},
+ gate:{row:'region',name:'校門',calm:'校門。',an:[]},
+ door:{row:'region',name:'家門',calm:'家門。（之後這裡會進入家裡）',an:[]},
+ panel:{row:'region',name:'圍牆',calm:'灰色的水泥牆。',an:[{id:'psketch',min:3,text:'這一段牆只剩下草稿。'}]},
+ tear:{row:'tear',name:'畫面',calm:'',an:[{id:'tear',min:4,text:'畫面缺了一塊，露出底下灰白相間的格子。'}]},
+};
+
+// ---------- layout (new each 5-day run)
+function layout(){
+  const r=rng(st.seed),objs=[];
+  const pool=[];
+  for(const k of ['vend','bench','trash','bus','wanted','graf']) if(r()<.8) pool.push(k);
+  if(!pool.includes('bus')&&r()<.5) pool.push('bus');
+  const taken=[],GRASS=[[126,170],[286,326]];
+  const nl=1+Math.floor(r()*3),gap=nl===3?120+Math.round(r()*15):130+Math.round(r()*110);
+  const span=(nl-1)*gap,start=Math.round(8+r()*(WW-16-16-span));
+  for(let i=0;i<nl;i++){const x=start+i*gap;taken.push([x,x+16]);objs.push(mk('lamp',x,FRONT-84))}
+  const free=(a,b,row)=>{
+    if(a<8||b>WW-8) return false;
+    if(row!=='front'&&GRASS.some(([g,h])=>b>g&&a<h)) return false;
+    return !taken.some(([p,q])=>b+10>p&&a<q+10);
+  };
+  for(const k of pool.sort(()=>r()-.5)){
+    const t=T[k], w=k==='bus'?16:t.w;
+    for(let n=0;n<300;n++){
+      const x=Math.round(8+r()*(WW-16-w));
+      if(!free(x,x+w,t.row)) continue;
+      taken.push([x,x+w]);
+      if(k==='bus'){objs.push(mk('bus',x,FRONT-30));objs.push(mk('time',x+7,FRONT-13))}
+      else if(k==='trash') objs.push(mk('trash',x,BACK-13));
+      else if(t.row==='back') objs.push(mk(k,x,BACK-t.h));
+      else if(t.row==='front') objs.push(mk(k,x,FRONT-t.h));
+      else objs.push(mk(k,x,WALL_TOP+(k==='graf'?12:14)));
+      break;
+    }
+  }
+  objs.push(Object.assign(mk('gate',415,21),{w:79,h:63}));
+  objs.push(Object.assign(mk('door',-46,44),{w:34,h:40}));
+  for(let i=0;i<2;i++)objs.push(Object.assign(mk('tear',-999,-999),{w:1,h:1}));
+  objs.push(Object.assign(mk('flower',130,48),{w:36,h:28}));
+  objs.push(Object.assign(mk('pira',292,38),{w:30,h:38}));
+  for(let i=0;i<9;i++){const x=i*44;objs.push(Object.assign(mk('panel',x,WALL_TOP),{w:Math.min(44,WW-x),h:36,panel:1}))}
+  st.objs=objs;
+}
+function mk(k,x,y){const t=T[k];return{k,x,y,w:t.w||0,h:t.h||0,a:null,at:0,until:0,play:0}}
+
+// ---------- vision
+function cx(){return st.x} function cy(){return st.fy-14}
+// view cone: from the eyes, facing st.dir, pitched by st.aim (follows the mouse height with lag)
+function ex(){return st.x} function ey(){return st.fy-17}
+function inCone(px,py){
+  if(st.mode==='title')return (px-TC.x)**2+(py-TC.y)**2<TC.r*TC.r;
+  if(st.day===0&&!st.end)return true;
+  // indoors the slab blocks the view: from upstairs nothing below it, from downstairs nothing above it
+  if(st.scene==='room'&&(st.fy<56?py>=50:py<53))return false;
+  let dx=px-ex(),dy=py-ey();const d2=dx*dx+dy*dy;
+  if(d2<NR*NR)return true;
+  const ux=st.dir*Math.cos(st.aim||0),uy=Math.sin(st.aim||0),B=HW/Math.tan(VA);
+  dx+=ux*B;dy+=uy*B;const a2=dx*dx+dy*dy;
+  if(a2>(VL+B)*(VL+B))return false;
+  return (dx*ux+dy*uy)>=COSA*Math.sqrt(a2);
+}
+function touches(o){
+  const px=Math.max(o.x,Math.min(ex(),o.x+o.w)),py=Math.max(o.y,Math.min(ey(),o.y+o.h));
+  if((px-ex())**2+(py-ey())**2<NR*NR)return true;
+  const sx=Math.max(1,o.w/8),sy=Math.max(1,o.h/12);
+  for(let y=o.y;y<=o.y+o.h;y+=sy)for(let x=o.x;x<=o.x+o.w;x+=sx)if(inCone(x,y))return true;
+  return false;
+}
+function coneTo(c,ox,oy){
+  const t=Math.atan2(Math.sin(st.aim||0),st.dir*Math.cos(st.aim||0));
+  const B=HW/Math.tan(VA),ax=ex()-ox-Math.cos(t)*B,ay=ey()-oy-Math.sin(t)*B;
+  c.beginPath();c.moveTo(ax,ay);c.arc(ax,ay,VL+B,t-VA,t+VA);c.closePath();c.fill();
+  c.beginPath();c.arc(ex()-ox,ey()-oy,NR,0,7);c.fill();
+}
+function aimStep(dt){
+  let tg=0;
+  if(st.mw){const dx=(st.mw.x-ex())*st.dir,dy=st.mw.y-ey();tg=Math.max(AUP,Math.min(ADN,Math.atan2(dy,Math.max(dx,16))))}
+  st.aim=(st.aim||0)+(tg-(st.aim||0))*(1-Math.exp(-dt/.13));
+}
+function near(o,v){if(inView(o,v))return true;const e=v.x+v.w;return st.dir>0?(o.x>=e&&o.x<e+80):(o.x+o.w<=v.x&&o.x+o.w>v.x-80)}
+function inView(o,v){return o.x+o.w>v.x&&o.x<v.x+v.w&&o.y+o.h>v.y&&o.y<v.y+v.h}
+
+// ---------- anomalies
+let nextSpawn=3,keepNext=2;
+function tick(dt,v){
+  for(const o of st.objs){
+    if(o.a&&st.t>o.until){clearA(o);continue}
+    if(o.a&&touches(o)){reveal(o);if(fully(o))clearA(o)}
+    else if(o.a&&o.rv)clearA(o);
+  }
+  if(st.day>1&&!st.objs.some(o=>o.a&&o.keep)&&st.t>keepNext){
+    let c=st.objs.filter(o=>!o.a&&(o.k==='tear'||!touches(o)&&near(o,v))&&opts(o).length);
+    if(!c.length) c=st.objs.filter(o=>!o.a&&(o.k==='tear'||!touches(o))&&opts(o).length);
+    const o=pickEvent(c);if(o){o.keep=1;o.until=1e12}
+  }
+  const live=st.objs.filter(o=>o.a&&!o.keep).length;
+  if(st.t>nextSpawn){
+    nextSpawn=st.t+SPAWN[st.day]*(.6+Math.random()*.8);
+    if(live<MAXA[st.day]){
+      const cands=st.objs.filter(o=>!o.a&&(o.k==='tear'||!touches(o)&&near(o,v))&&opts(o).length);
+      pickEvent(cands);
+    }
+  }
+}
+// pick an event type first (every sketch counts as one type, every broken-checker as one),
+// then a random target for it, so walls with many panels don't dominate
+const KEY={psketch:'sketch'};
+function pickEvent(objs){
+  const by=new Map();
+  for(const o of objs)for(const a of opts(o)){const k=KEY[a.id]||(a.id==='sketch'||a.id==='checker'?a.id:o.k+':'+a.id);if(!by.has(k))by.set(k,[]);by.get(k).push([o,a])}
+  if(!by.size)return null;
+  const ks=[...by.keys()],list=by.get(ks[Math.floor(Math.random()*ks.length)]),[o,a]=list[Math.floor(Math.random()*list.length)];
+  start(o,a);if(o.k==='tear'&&!placeTear(o,view,true)){o.a=null;return null}return o;
+}
+// share of the lamp's own pixels inside the view circle
+let LP=null;
+function cover(o){
+  if(!LP){LP=[];const c=cv(16,84),x=c.getContext('2d');x.drawImage(IMG.lamp_d1,0,0);const d=x.getImageData(0,0,16,84).data;
+    for(let j=0;j<84;j+=2)for(let i=0;i<16;i++)if(d[(j*16+i)*4+3]>20)LP.push([i,j])}
+  let n=0;for(const [i,j] of LP)if(inCone(o.x+i+.5,o.y+j+.5))n++;
+  return n/LP.length;
+}
+function clearA(o){o.mf=0;o.ok=false;if(o.keep)keepNext=st.t+3;o.a=null;o.keep=0;o.rv=null}
+// the part the protagonist's view sweeps over is painted back to normal and stays normal
+const RP=8;
+function reveal(o){
+  if(!o.rv){o.rv=cv(o.w+2*RP,o.h+2*RP);o.rx=o.rv.getContext('2d',{willReadFrequently:true})}
+  o.rx.fillStyle='#000';coneTo(o.rx,o.x-RP,o.y-RP);
+}
+function fully(o){
+  const d=o.rx.getImageData(RP,RP,o.w,o.h).data;
+  for(let j=0;j<6;j++)for(let i=0;i<6;i++){const x=Math.min(o.w-1,Math.round(i*(o.w-1)/5)),y=Math.min(o.h-1,Math.round(j*(o.h-1)/5));if(d[(y*o.w+x)*4+3]<128)return false}
+  return true;
+}
+const tA=cv(80,140),tAx=tA.getContext('2d'),tB=cv(80,140),tBx=tB.getContext('2d');
+function drawObjR(o,X0,Y0){
+  if(!(o.a&&o.rv))return drawObj(o,X0,Y0);
+  const keep=nx,a=o.a,W=o.w+2*RP,H=o.h+2*RP+8;
+  tAx.clearRect(0,0,80,140);tBx.clearRect(0,0,80,140);
+  nx=tBx;drawObj(o,RP,RP+8);
+  o.a=null;nx=tAx;drawObj(o,RP,RP+8);o.a=a;nx=keep;
+  tAx.globalCompositeOperation='destination-in';tAx.drawImage(o.rv,0,8);tAx.globalCompositeOperation='source-over';
+  nx.drawImage(tB,0,0,W,H,X0-RP,Y0-RP-8,W,H);nx.drawImage(tA,0,0,W,H,X0-RP,Y0-RP-8,W,H);
+}
+// an irregular hole in the whole picture, anywhere in view but outside the protagonist's circle
+function placeTear(o,v,avoid){
+  const w=12+Math.floor(Math.random()*22),h=8+Math.floor(Math.random()*16);
+  for(let n=0;n<30;n++){
+    const x=Math.round(Math.max(L0,v.x)+Math.random()*Math.max(1,Math.min(R0,v.x+v.w)-Math.max(L0,v.x)-w));
+    const y=Math.round(Math.max(T0,v.y)+Math.random()*Math.max(1,Math.min(B0,v.y+v.h)-Math.max(T0,v.y)-h));
+    o.x=x;o.y=y;o.w=w;o.h=h;
+    if(avoid&&touches(o))continue;
+    const c=cv(w,h),k=c.getContext('2d'),d=k.createImageData(w,h),nb=3+Math.floor(Math.random()*3);
+    const bl=Array.from({length:nb},()=>[Math.random()*w,Math.random()*h,w*(.2+Math.random()*.3),h*(.25+Math.random()*.3)]);
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(bl.some(([a,b,rx,ry])=>((i+.5-a)/rx)**2+((j+.5-b)/ry)**2<1)){const q=(j*w+i)*4;d.data[q+3]=255}
+    k.putImageData(d,0,0);o.m=c;
+    const t=cv(w,h),tx2=t.getContext('2d');checker(tx2,0,0,w,h);tx2.globalCompositeOperation='destination-in';tx2.drawImage(c,0,0);o.tc=t;
+    return true;
+  }
+  return false;
+}
+function start(o,pre){o.rv=null;o.mf=0;o.ok=false;
+  const op=opts(o);o.a=pre||op[Math.floor(Math.random()*op.length)];o.at=st.t;o.until=st.t+8+Math.random()*8;o.keep=0;
+  o.chk={fx:Math.random()*.4,fy:Math.random()*.5,fw:.4+Math.random()*.4,fh:.3+Math.random()*.4};
+}
+function opts(o){
+  return T[o.k].an.filter(a=>st.day+1>=a.min&&(!a.day||!st.night)&&(!a.night||st.night)&&(a.id!=='sketch'||SK[o.k]));
+}
+
+function panelFx(c,o,x0,y0){
+  if(o.a.id==='psketch'){c.fillStyle=st.night?'rgba(64,70,92,.5)':'rgba(168,164,154,.55)';c.fillRect(x0,y0,o.w,36);c.drawImage(skDark(),o.x,0,o.w,36,x0,y0,o.w,36)}
+  else{const k=o.chk;checker(c,x0+Math.floor(k.fx*o.w),y0+Math.floor(k.fy*36),Math.ceil(k.fw*o.w),Math.ceil(k.fh*36))}
+}
+const gT=cv(400,84),gTx=gT.getContext('2d');
+function grassRestore(o){
+  if(!o.rv)return;
+  gTx.clearRect(0,0,400,84);gTx.drawImage(IMG.grass,0,0);
+  gTx.globalCompositeOperation='destination-in';gTx.drawImage(o.rv,o.x-RP,o.y-RP-GRASS_Y);gTx.globalCompositeOperation='source-over';
+  gx.globalCompositeOperation='destination-out';gx.drawImage(o.rv,o.x-RP,o.y-RP-GRASS_Y);gx.globalCompositeOperation='source-over';
+  gx.drawImage(gT,0,0);
+}
+// face: side (default) / back / front — placeholders until the real sprites arrive
+// side / front / back: 8-frame walk cycles (front and back are used on the stairs); side view (hero_0001-0008, 7x20, facing right; frame 1 = standing), mirrored when facing left
+function hero(c,px,py,s,face){
+  {
+    const f=st.moving?1+Math.floor((st.walkT||0)*12*SPD/35)%8:1,x=Math.round(px-3.5*s),y=Math.round(py-20*s);
+    const im=IMG[(face==='front'||face==='back'?'hero_'+face+'_000':'hero_000')+f];
+    const sm=c.imageSmoothingEnabled;c.imageSmoothingEnabled=false;
+    if(st.dir<0&&face!=='front'&&face!=='back'){c.save();c.translate(x+7*s,y);c.scale(-1,1);c.drawImage(im,0,0,7*s,20*s);c.restore()}
+    else c.drawImage(im,x,y,7*s,20*s);
+    c.imageSmoothingEnabled=sm;return;
+  }
+  const bob=st.moving&&Math.floor(st.t*7)%2?1:0,x=Math.round(px-4*s),y=Math.round(py-(20+bob)*s);
+  c.fillStyle='#1b1b1b';c.fillRect(x-s,y-s,10*s,22*s);
+  c.fillStyle='#f4f4f0';c.fillRect(x,y,8*s,20*s);
+  c.fillStyle='#1b1b1b';
+  if(face==='front'){c.fillRect(x+2*s,y+3*s,s,s);c.fillRect(x+5*s,y+3*s,s,s)}
+  else if(face!=='back')c.fillRect(x+(st.dir>0?5:1)*s,y+3*s,2*s,s);
+}
+// ---------- drawing
+const scr=document.getElementById('scr'),sx=scr.getContext('2d');
+let nat=cv(10,10),nx=nat.getContext('2d');const bl={};
+const grassC=cv(WW,84),gx=grassC.getContext('2d');
+let scale=1,ox=0,oy=0,view={x:0,y:0,w:1,h:1};
+
+function resize(){
+  const d=devicePixelRatio||1,SW=Math.round(innerWidth*d),SH=Math.round(innerHeight*d);
+  scr.width=SW;scr.height=SH;
+  const [vw,vh]=VIS[st.day];
+  scale=Math.max(1,Math.floor(Math.min(SW/vw,SH/vh)));
+  const w=Math.ceil(SW/scale),h=Math.ceil(SH/scale);
+  nat=cv(w,h);nx=nat.getContext('2d');
+  ox=Math.floor((SW-w*scale)/2);oy=Math.floor((SH-h*scale)/2);
+}
+
+function objImg(o){
+  const t=st.t-o.at,a=o.a&&o.a.id;
+  switch(o.k){
+    case 'lamp': if(a==='sink') return frame(N('lamp_short',1,4),t,3,true);
+      return frame(st.night?N('lamp_n',1,6):N('lamp_d',1,6),st.t,2);
+    case 'vend':
+      if(a==='empty')return'vend_empty'; if(a==='gb')return'vend_gb'; if(a==='de')return'vend_de';
+      if(a==='rb') return frame(N('vend_rb',1,4),st.t,6);
+      if(o.play&&st.t<o.play) return frame(N(st.night?'vend_n':'vend_d',1,13),st.t-(o.play-13/8),8,true);
+      return st.night?'vend_n1':'vend_d1';
+    case 'bench':return'bench'; case 'bus':return'busstop'; case 'time':return'timetable';
+    case 'wanted':return a==='poop'?'wanted_poop':'wanted';
+    case 'graf': if(a==='nope') return frame(['graf_w1','graf_w3'],t,3,true);
+      if(a==='eye') return frame(['graf_e3','graf_e2','graf_e1','graf_e1','graf_e1','graf_e1','graf_e2','graf_e1'],t,4,false);
+      return 'graf_w2';
+  }
+}
+function drawObj(o,X,Y){
+  const a=o.a&&o.a.id;
+  if(o.k==='trash'){
+    const base=a==='sketch'?IMG.trash_sk:tinted('trash');
+    if(a==='checker') return drawChk(o,base,X+1,Y+2);
+    nx.drawImage(base,X+1,Y+2);
+    if(a!=='sketch'){const lift=a==='lid'?Math.round(3+2*Math.sin((st.t-o.at)*3)):0;nx.drawImage(tinted('trash_lid'),X,Y+1-lift)}
+    return;
+  }
+  if(a==='sketch'&&SK[o.k]) return nx.drawImage(IMG[SK[o.k]],X,Y);
+  const img=tinted(objImg(o));
+  if(a==='checker') return drawChk(o,img,X,Y);
+  nx.drawImage(img,X,Y);
+}
+function drawChk(o,img,X,Y){
+  tx.clearRect(0,0,64,128);tx.drawImage(img,0,0);
+  const c=o.chk,w=img.width,h=img.height;
+  tx.globalCompositeOperation='source-atop';
+  checker(tx,Math.floor(c.fx*w),Math.floor(c.fy*h),Math.ceil(c.fw*w),Math.ceil(c.fh*h));
+  tx.globalCompositeOperation='source-over';
+  nx.drawImage(tmp,0,0,w,h,X,Y,w,h);
+}
+
+function render(){
+  const w=nat.width,h=nat.height;
+  const mg=Math.max(0,(h-WDH)/2),lo=L0-mg,hi=R0-w+mg;
+  const lx=st.x+(st.day===0?0:(st.lead||0));
+  const camX=st.end?L0:Math.round(hi<lo?(L0+R0-w)/2:Math.max(lo,Math.min(hi,lx-w/2)));
+  const camY=st.end?T0:h<WDH?Math.max(T0,Math.min(B0-h,Math.round(cy()-h/2))):Math.round((T0+B0)/2-h/2);
+  view={x:camX,y:camY,w,h};
+  const X=v=>v-camX,Y=v=>v-camY;
+  const skyTop=st.night?'#202836':'#d4e1d6';
+  nx.clearRect(0,0,w,h);
+  nx.fillStyle=skyTop;nx.fillRect(X(L0),Y(T0),WDW,STREET_Y-T0);
+  nx.save();nx.beginPath();nx.rect(X(L0),Y(T0),WDW,WDH);nx.clip();
+  // background (parallax .5)
+  const bx=Math.round(-camX*.5)-Math.round(Math.max(0,-camX)*.5), by=-camY;
+  nx.drawImage(IMG[st.night?'sky_n':'sky'],bx,by);
+  const cl=IMG[st.night?'cloud_n':'cloud'],off=Math.floor(st.t*1.5)%WW;
+  for(let q=bx+off-WW*2;q<X(R0);q+=WW)nx.drawImage(cl,q,by);
+  const gd=st.t-st.gust,on=gd>=0&&gd<1,f4=on?Math.floor(gd*4)+1:1;
+  const bw=X(0),bf=bw+Math.round((camX+w/2-237)*.2);
+  nx.drawImage(aerial('bld_far',.3,.22),bf,by);
+  if(st.night){nx.globalCompositeOperation='lighter';nx.globalAlpha=.6;nx.drawImage(IMG.halo_bld_far,bf,by);nx.globalCompositeOperation='source-over';nx.globalAlpha=.75;nx.drawImage(IMG.win_bld_far,bf,by);nx.globalAlpha=1}
+  nx.drawImage(aerial('bld_near',.2,.14),bw,by);
+  if(st.night){nx.globalCompositeOperation='lighter';nx.drawImage(IMG.halo_bld_near,bw,by);nx.globalCompositeOperation='source-over';nx.globalAlpha=.92;nx.drawImage(IMG.win_bld_near,bw,by);nx.globalAlpha=1}
+  nx.drawImage(tinted('tree'+f4),bw,by);
+  if(on) nx.drawImage(tinted('leaf'+f4),bw,by);
+  nx.restore();
+  // street
+  nx.drawImage(tinted('street'),X(0),Y(STREET_Y));
+  nx.drawImage(aerial('school_nb',.2,.14),X(400),Y(-80));
+  nx.drawImage(tinted('school'),X(400),Y(-80));
+  nx.drawImage(tinted('home'),X(-100),Y(-80));
+  if(st.night){nx.drawImage(IMG.lamp_strip_home,X(-100),Y(-80));nx.globalCompositeOperation='lighter';nx.drawImage(IMG.warm_glow_home,X(-100),Y(-80));nx.drawImage(IMG.halo_home,X(-100),Y(-80));nx.globalCompositeOperation='source-over';nx.globalAlpha=.92;nx.drawImage(IMG.win_home,X(-100),Y(-80));nx.globalAlpha=1}
+  if(st.night){nx.globalCompositeOperation='lighter';nx.drawImage(IMG.halo_school,X(400),Y(-80));nx.globalCompositeOperation='source-over';nx.globalAlpha=.92;nx.drawImage(IMG.win_school,X(400),Y(-80));nx.globalAlpha=1}
+  for(const o of st.objs) if(o.panel&&o.a){
+    tBx.clearRect(0,0,80,140);panelFx(tBx,o,RP,RP);
+    if(o.rv){tBx.globalCompositeOperation='destination-out';tBx.drawImage(o.rv,0,0);tBx.globalCompositeOperation='source-over'}
+    nx.drawImage(tB,0,0,o.w+2*RP,36+2*RP,X(o.x)-RP,Y(o.y)-RP,o.w+2*RP,36+2*RP);
+  }
+  // grass layer
+  gx.clearRect(0,0,WW,84);gx.drawImage(IMG.grass,0,0);
+  for(const o of st.objs){
+    if(o.k==='flower'&&o.a){gx.clearRect(126,0,44,70);gx.drawImage(IMG.grass_flower,126,0,44,70,126,0,44,70);grassRestore(o)}
+    if(o.k==='pira'&&o.a){const fr=frame(N('pira',1,9),st.t-o.at,7);gx.clearRect(286,0,40,70);gx.drawImage(IMG[fr],286,0,40,70,286,0,40,70);grassRestore(o)}
+  }
+  tintCanvas(gx,WW,84);
+  nx.drawImage(grassC,X(0),Y(GRASS_Y));
+  // wall + back objects
+  for(const o of st.objs) if(T[o.k].row==='wall') drawObjR(o,X(o.x),Y(o.y));
+  for(const o of st.objs) if(T[o.k].row==='back') drawObjR(o,X(o.x),Y(o.y));
+  // character (placeholder rectangle)
+  if(!st.end&&st.mode==='play'){hero(nx,X(st.x),Y(st.fy),1);if(eAvail())ehint(nx,X(st.x),Y(st.fy))}
+  if(st.balc) nx.drawImage(tinted('home'),57,106,31,10,X(-43),Y(26),31,10);   // balcony railing in front of the hero
+  // front objects
+  for(const o of st.objs) if(T[o.k].row==='front') drawObjR(o,X(o.x),Y(o.y));
+  for(const o of st.objs) if(o.k==='tear'&&o.a&&o.tc){
+    tBx.clearRect(0,0,80,140);tBx.drawImage(o.tc,RP,RP);
+    if(o.rv){tBx.globalCompositeOperation='destination-out';tBx.drawImage(o.rv,0,0);tBx.globalCompositeOperation='source-over'}
+    nx.drawImage(tB,0,0,o.w+2*RP,o.h+2*RP,X(o.x)-RP,Y(o.y)-RP,o.w+2*RP,o.h+2*RP);
+  }
+  if(st.night) for(const o of st.objs) if(o.k==='lamp'&&!(o.a&&['sink','sketch'].includes(o.a.id))){
+    nx.globalCompositeOperation='lighter';nx.drawImage(glow(),X(o.x)+8-20,Y(o.y)+13-20);nx.globalCompositeOperation='source-over';
+  }
+  if(present(camX,camY,w,h))return;
+}
+// vision mask, then blit: outside the cone blurred + dimmed, inside crisp; returns true while the ending draws itself
+function present(camX,camY,w,h){
+  const X=v=>v-camX,Y=v=>v-camY;
+  if(!mk.c||mk.c.width!==w||mk.c.height!==h){mk.c=cv(w,h);mk.x=mk.c.getContext('2d');mk.d=mk.x.createImageData(w,h)}
+  const D=mk.d.data,A=st.end?Math.round(MASK[st.day]*255*st.maskK):255,col=st.night?[6,8,18]:[14,14,20];
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+    const k=(j*w+i)*4;
+    D[k]=col[0];D[k+1]=col[1];D[k+2]=col[2];
+    D[k+3]=inCone(camX+i+.5,camY+j+.5)?0:A;
+  }
+  mk.x.putImageData(mk.d,0,0);
+  if(st.end){nx.drawImage(mk.c,0,0);return true}
+  if(st.scene==='room'){sx.fillStyle='#161616';sx.fillRect(0,0,scr.width,scr.height)}
+  else stage(ox+(L0-camX)*scale,oy+(T0-camY)*scale,scale);
+  const bd=st.mode==='title'?2:st.day;
+  if(bd===0){sx.imageSmoothingEnabled=false;sx.drawImage(nat,ox,oy,w*scale,h*scale)}
+  else{
+    if(!bl.c||bl.c.width!==w||bl.c.height!==h){bl.c=cv(w,h);bl.x=bl.c.getContext('2d');bl.k=cv(w,h);bl.kx=bl.k.getContext('2d')}
+    bl.x.clearRect(0,0,w,h);bl.x.filter='blur('+BLUR[bd]+'px)';bl.x.drawImage(nat,0,0);bl.x.filter='none';
+    bl.x.globalCompositeOperation='source-atop';bl.x.fillStyle=st.night?'rgba(6,8,18,'+DIM[bd]*1.6+')':'rgba(14,14,20,'+DIM[bd]+')';bl.x.fillRect(0,0,w,h);bl.x.globalCompositeOperation='source-over';
+    bl.kx.clearRect(0,0,w,h);bl.kx.drawImage(nat,0,0);bl.kx.globalCompositeOperation='destination-out';bl.kx.drawImage(mk.c,0,0);bl.kx.globalCompositeOperation='source-over';
+    sx.imageSmoothingEnabled=true;sx.imageSmoothingQuality='high';sx.drawImage(bl.c,ox,oy,w*scale,h*scale);
+    sx.imageSmoothingEnabled=false;sx.drawImage(bl.k,ox,oy,w*scale,h*scale);
+  }
+  if(st.hover) outline(st.hover,ox+X(st.hover.x)*scale,oy+Y(st.hover.y)*scale);
+}
+// thin outline that follows the sprite's own pixels (alpha scan)
+const sil=cv(100,120),silx=sil.getContext('2d',{willReadFrequently:true});
+function outline(o,SX,SY){
+  const P=4;let w,h;
+  silx.clearRect(0,0,100,120);
+  if(o.panel){w=o.w;h=36;silx.fillStyle='#000';silx.fillRect(P,P,w,h)}
+  else if(o.rf){w=o.w;h=o.h;
+    if(o.img==='clock')clock(silx,P,P);
+    else if(o.flip){silx.save();silx.translate(P+w,P);silx.scale(-1,1);silx.drawImage(IMG[o.img],0,0);silx.restore()}
+    else silx.drawImage(IMG[o.img],P,P)}
+  else if(o.k==='gate'){w=o.w;h=o.h;silx.drawImage(IMG.gate_mask,P,P)}
+  else if(o.k==='door'){w=o.w;h=o.h;silx.drawImage(IMG.door_mask,P,P)}
+  else if(o.k==='tear'){w=o.w;h=o.h;silx.drawImage(o.m,P,P)}
+  else if(T[o.k].row==='region'){w=o.w;h=o.h;silx.drawImage(grassC,o.x,o.y-GRASS_Y,w,h,P,P,w,h)}
+  else{w=o.w;h=o.h;const keep=nx;nx=silx;drawObj(o,P,P);nx=keep}
+  const W=w+2*P,H=h+2*P,d=silx.getImageData(0,0,W,H).data,on=(i,j)=>i>=0&&j>=0&&i<W&&j<H&&d[(j*W+i)*4+3]>20;
+  const lw=Math.max(1,Math.round((devicePixelRatio||1)*1.5)),s=scale,x0=SX-P*s,y0=SY-P*s;
+  sx.fillStyle=touches(o)?'#ffffff':'#ffcf5a';
+  for(let j=0;j<H;j++)for(let i=0;i<W;i++){
+    if(!on(i,j))continue;
+    const x=x0+i*s,y=y0+j*s,L=!on(i-1,j),R2=!on(i+1,j),U=!on(i,j-1),D2=!on(i,j+1);
+    if(L)sx.fillRect(x-lw,y,lw,s); if(R2)sx.fillRect(x+s,y,lw,s);
+    if(U)sx.fillRect(x,y-lw,s,lw); if(D2)sx.fillRect(x,y+s,s,lw);
+    if(L&&U&&!on(i-1,j-1))sx.fillRect(x-lw,y-lw,lw,lw); if(R2&&U&&!on(i+1,j-1))sx.fillRect(x+s,y-lw,lw,lw);
+    if(L&&D2&&!on(i-1,j+1))sx.fillRect(x-lw,y+s,lw,lw); if(R2&&D2&&!on(i+1,j+1))sx.fillRect(x+s,y+s,lw,lw);
+  }
+}
+
+// ---------- input
+function pick(ev){
+  if(st.mode!=='play')return null;
+  const d=devicePixelRatio||1,r=scr.getBoundingClientRect();
+  const mxp=((ev.clientX-r.left)*d-ox)/scale+view.x,myp=((ev.clientY-r.top)*d-oy)/scale+view.y;
+  if(st.scene==='room'){
+    if(st.climb||st.fadeAt)return null;roomObjsReady();
+    let b=null;   // front pieces first, then the smallest piece under the pointer
+    for(const o of ROBJ)if(mxp>=o.x-1&&mxp<o.x+o.w+1&&myp>=o.y-1&&myp<o.y+o.h+1)
+      if(!b||(o.front&&!b.front)||(!!o.front===!!b.front&&o.w*o.h<b.w*b.h))b=o;
+    return b;
+  }
+  if(st.scene!=='street')return null;
+  let best=null;
+  for(const o of st.objs){
+    if(o.k==='tear'&&!o.a)continue;
+    const pad=o.w<8?2:0;
+    if(mxp>=o.x-pad&&mxp<o.x+o.w+pad&&myp>=o.y-pad&&myp<o.y+o.h+pad){
+      if(!best||(best.panel&&!o.panel)||(best.row==='region'&&!o.panel)) best=o;
+    }
+  }
+  return best;
+}
+function wpos(ev){const r=scr.getBoundingClientRect(),d=devicePixelRatio||1;return{x:((ev.clientX-r.left)*d-ox)/scale+view.x,y:((ev.clientY-r.top)*d-oy)/scale+view.y}}
+scr.addEventListener('pointerdown',e=>{st.mw=wpos(e)});
+scr.addEventListener('pointermove',e=>{st.mw=wpos(e);st.hover=st.free?null:pick(e);scr.style.cursor=st.hover?'pointer':'crosshair'});
+scr.addEventListener('pointerleave',()=>st.hover=null);
+scr.addEventListener('click',e=>{
+  if(st.close){st.close=null;return}
+  if(st.mode!=='play'||st.free||st.closeAt||st.fadeAt) return;
+  const o=pick(e); if(!o) return;
+  if(o.rf) return touches(o)?say(o.calm,''):say(far(o.name),'far');
+  const t=T[o.k];
+  if(o.k==='gate'){
+    if(!touches(o)) return say('遠處的校門。','far');
+    if(!inGate()) return say('要走近一點才行。','');
+    return gateAct();
+  }
+  if(o.k==='door'){
+    if(!touches(o)) return say('遠處的家門。','far');
+    if(!inDoor()) return say('要走近一點才行。','');
+    return go(enterRoom);
+  }
+  if(touches(o)){
+    if(o.k==='vend'){o.play=st.t+13/8;st.closeAt=o.play;st.closeImg=Math.random()<GOLD?'hola_gold':'hola';return}
+    if(o.k==='wanted'){st.close={img:'wanted_big',t0:st.t,rot:0};return say(t.calm,'')}
+    say(t.calm,'');
+  }else if(o.a){
+    st.seen.add(o.k+':'+o.a.id);document.getElementById('seen').textContent='目擊 '+st.seen.size;saveSeen(ckey(o.k,o.a.id));
+    say(o.a.text,'odd');
+  }else say(far(t.name),'far');
+});
+const sub=document.getElementById('sub');let subT=0;
+// day 5: the gate will not open, every limit is lifted, the hero may walk off the canvas
+function freeMode(){
+  st.free=true;st.hover=null;st.hintAt=st.t+9;NQ.q=[];NQ.cur=null;narrate(NARR[4].gate);
+  document.getElementById('pud').style.display='flex';
+}
+function say(s,c){sub.textContent=tr(s);sub.className='on '+c;clearTimeout(subT);subT=setTimeout(()=>sub.className=c,3200)}
+addEventListener('keydown',e=>{if(e.key==='`'){document.getElementById('hud').classList.toggle('dbg');return}if(st.close&&!e.repeat){st.close=null;return}if((e.key==='e'||e.key==='E')&&!e.repeat&&st.mode==='play')stairs();if(e.key==='ArrowUp'||e.key==='w'||e.key==='W')keys.u=true;if(e.key==='ArrowDown'||e.key==='s'||e.key==='S')keys.d=true;if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.l=true;if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.r=true});
+addEventListener('keyup',e=>{if(e.key==='ArrowUp'||e.key==='w'||e.key==='W')keys.u=false;if(e.key==='ArrowDown'||e.key==='s'||e.key==='S')keys.d=false;if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')keys.l=false;if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')keys.r=false});
+for(const [id,k] of [['pl','l'],['pr','r'],['pu','u'],['pd','d']]){
+  const b=document.getElementById(id);
+  b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});
+  for(const ev of ['pointerup','pointerleave','pointercancel']) b.addEventListener(ev,()=>keys[k]=false);
+}
+const days=document.getElementById('days');
+days.innerHTML=[1,2,3,4,5].map(n=>`<button data-d="${n-1}" aria-pressed="${n===1}">${n}</button>`).join('');
+days.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.day=+b.dataset.d;for(const o of st.objs){o.a=null;o.keep=0}nextSpawn=st.t+1;keepNext=st.t+1;upd();resize()});
+document.getElementById('tod').addEventListener('click',()=>{st.night=!st.night;for(const o of st.objs){o.a=null;o.keep=0}nextSpawn=st.t+1;keepNext=st.t+1;upd()});
+document.getElementById('shuf').addEventListener('click',()=>{st.seed=(Math.random()*1e9)|0;layout();st.seen.clear();upd()});
+function upd(){
+  for(const b of days.children) b.setAttribute('aria-pressed',+b.dataset.d===st.day);
+  const tb=document.getElementById('tod');tb.textContent=st.night?'早上':'晚上';tb.setAttribute('aria-pressed',st.night);
+  document.getElementById('lbl').textContent=`第 ${st.day+1} 天 · ${st.night?'晚上':'早上'}`;
+  document.getElementById('seen').textContent='目擊 '+st.seen.size;
+}
+addEventListener('resize',()=>{if(!st.end)resize();else{const d=devicePixelRatio||1;scr.width=Math.round(innerWidth*d);scr.height=Math.round(innerHeight*d)}});
+
+// the editor screenshot always lies under the world, at the same transform
+function stage(X0,Y0,sc){
+  const es=sc*WDW/ED.w;
+  sx.fillStyle='#212121';sx.fillRect(0,0,scr.width,scr.height);
+  sx.imageSmoothingEnabled=true;
+  sx.drawImage(IMG.editor,X0-ED.x*es,Y0-ED.y*es,ED.W*es,ED.H*es);
+}
+// ---------- ending
+const ED={x:320,y:387,w:798,h:239,W:1917,H:1195},DUR=13,EW=4.56;
+const ease=x=>x<0?0:x>1?1:x<.5?2*x*x:1-(-2*x+2)**2/2;
+function startEnd(){
+  if(st.end)return;
+  const SW=scr.width,SH=scr.height;
+  st.end={t0:st.t,s0:scale,fx:view.x+(SW/2-ox)/scale,fy:view.y+(SH/2-oy)/scale,shown:false};
+  st.hover=null;keys.l=keys.r=keys.u=keys.d=false;
+  // clear every caption, the narration and the objective before the zoom-out
+  sub.className='';clearTimeout(subT);NQ.q=[];NQ.cur=null;narEl.classList.remove('on');taskEl.classList.remove('on');taskNow='';
+  for(const id of ['hud','pad','help','sub']) document.getElementById(id).style.visibility='hidden';
+  nat=cv(WDW,WDH);nx=nat.getContext('2d');
+}
+function drawEnd(){
+  const SW=scr.width,SH=scr.height,e=st.end,p=(st.t-e.t0)/DUR;
+  st.maskK=Math.max(0,1-(st.t-e.t0)/2.25);
+  const ts=st.t-e.t0-(.84*DUR-EW);if(ts>0) editing(ts/EW);
+  render();
+  const k=Math.min(SW/ED.W,SH/ED.H),u=WDW/ED.w;
+  const sF=ED.w*k/WDW,q=ease((p-.04)/.8);
+  const sc=Math.exp(Math.log(e.s0)+(Math.log(sF)-Math.log(e.s0))*q);
+  const gx2=(ED.W/2-ED.x)*u+L0,gy2=(ED.H/2-ED.y)*u+T0;
+  const fx=e.fx+(gx2-e.fx)*q,fy=e.fy+(gy2-e.fy)*q;
+  const X0=SW/2-(fx-L0)*sc,Y0=SH/2-(fy-T0)*sc;
+  stage(X0,Y0,sc);
+  sx.imageSmoothingEnabled=sc<4;
+  sx.drawImage(nat,X0,Y0,WDW*sc,WDH*sc);
+  sx.imageSmoothingEnabled=false;hero(sx,X0+(st.x-L0)*sc,Y0+(st.fy-T0)*sc,sc);
+  if(p>=.84&&!e.shown){e.shown=true;endingSeq()}
+}
+// near the end the world looks like it is being edited: everything glitches, objects get rearranged, faster and faster
+function editing(p){
+  const e=st.end,gap=Math.max(.03,.6*Math.pow(.05,p));
+  if(st.t<(e.nx||0))return; e.nx=st.t+gap;
+  if(Math.random()<.18){st.seed=(Math.random()*1e9)|0;layout()}
+  const n=1+Math.floor(p*6);
+  for(let i=0;i<n;i++){
+    const o=st.objs[Math.floor(Math.random()*st.objs.length)];
+    if(Math.random()<.3){o.a=null;continue}
+    const an=T[o.k].an.filter(a=>a.id!=='sketch'||SK[o.k]);
+    o.a=an[Math.floor(Math.random()*an.length)];o.at=st.t;o.until=1e12;if(o.k==='tear')placeTear(o,{x:L0,y:T0,w:WDW,h:WDH},false);o.rv=null;o.mf=0;o.ok=false;
+    o.chk={fx:Math.random()*.4,fy:Math.random()*.5,fw:.4+Math.random()*.4,fh:.3+Math.random()*.4};
+  }
+}
+document.getElementById('endb').addEventListener('click',startEnd);
+document.getElementById('home').addEventListener('click',()=>{
+  const el=document.getElementById('end');el.classList.remove('show','on');
+  st.end=null;st.free=false;st.fy=FEET;document.getElementById('pud').style.display='none';st.day=0;st.night=false;st.x=200;st.seen.clear();st.seed=(Math.random()*1e9)|0;layout();
+  for(const id of ['hud','pad','help','sub']) document.getElementById(id).style.visibility='';
+  nextSpawn=st.t+1;keepNext=st.t+1;resize();upd();
+});
+
+// ---------- home interior (150x112, room coords; 2F feet 46, 1F feet 92)
+const RM={w:150,h:112,f1:92,f2:46,x1:[7,147],x2:[21,90]};
+const BAL=[-41,-18],BAL_FY=36,DOOR_X=-29;   // exterior balcony on home.png, front door, in street coords
+// furniture: [image, x, y, front?]  (front = drawn after the hero)
+// furniture: [image, x, y, front?, flip?]  front = drawn after the hero; back row stands on y90 (1F) / y44 (2F)
+const FURN=[
+  // 1F living room
+  ['room/shelf',28,68],['room/lamp_on_floor',39,71],['room/carpet',41,90],['room/sofa',44,81],['room/family_capture',50,64],
+  ['room/window',72,60],['room/tvshelf',70,84],['room/tv',73,77],
+  // 1F dining / kitchen / entrance
+  ['room/refrige',92,68],['room/top_shelf',100,65],['room/counter',100,79],['room/eletric_pot',116,74],['room/chain_light',109,53],
+  ['clock',127,62],['room/plant',130,79],['room/shoes_shelf',136,78],
+  ['room/desk',50,90,1],['room/dinner_chair',98,84,1,1],['room/dinner_table',104,86,1],['room/dinner_chair',122,84,1],
+  // 2F bedroom
+  ['room/book_shelf',31,22],['room/working_chair_0004',32,33],['room/working_table',30,35],['room/lamp',38,28],
+  ['room/cloth_shelf',44,20],['room/window',67,12],['room/bed_shelf',57,38],['room/alarm',57,34],['room/bed_1',63,32],['room/backpack',87,37]];
+const rc=cv(150,112),rcx=rc.getContext('2d');
+function go(fn){if(st.fadeAt)return;st.fadeAt=st.t;st.fadeFn=fn}
+function enterRoom(fl){
+  st.scene='room';st.balc=false;st.matHint=1;st.hover=null;st.climb=null;
+  if(fl===2){st.floor=2;st.x=RM.x2[1]-2;st.fy=RM.f2;st.dir=-1}else{st.floor=1;st.x=RM.x1[1]-4;st.fy=RM.f1;st.dir=-1}
+  st.rcy=null;
+  if(st.night&&st.mode==='play')trig('home');
+}
+function toStreet(balc){
+  st.scene='street';st.climb=null;st.lead=0;
+  if(balc){st.balc=true;st.x=BAL[0]+3;st.fy=BAL_FY;st.dir=1}else{st.balc=false;st.x=DOOR_X;st.fy=FEET;st.dir=1}
+  if(!st.night)trig('out');
+}
+function roomMove(d,dt){
+  st.x+=d*spd()*dt;
+  const r=st.floor===2?RM.x2:RM.x1;
+  if(st.x>r[1]){st.x=r[1];if(st.floor===2)go(()=>toStreet(true))}
+  else if(st.x<r[0])st.x=r[0];
+}
+// stairs (switchback): left flight x0-14 climbed straight up with the back to us, turn right along the
+// landing (y66), then the right flight x15-27 up through the slab, facing us, into the 2F gap (x16-26)
+// each point: [x, feet y, face while moving TO it, clip]  clip 'lo' = only below the slab, 'both' = above and below
+const SUP=[[7,92,'side','lo'],[7,66,'back','lo'],[21,66,'side','lo'],[21,46,'front','both']];
+const MAT={x:131,y:90,w:16,h:4};
+function onMat(){return st.scene==='room'&&st.floor===1&&!st.climb&&st.x>=MAT.x&&st.x<=MAT.x+MAT.w}
+function stairs(){
+  if(st.scene==='street'){if(st.balc||st.free||st.fadeAt)return;if(inGate())return gateAct();if(inDoor())return go(enterRoom);return}
+  if(onMat())return go(()=>toStreet(false));
+  if(st.scene!=='room'||st.climb||st.fadeAt)return;
+  if(st.floor===2&&st.x>=50)return bed();
+  if(st.floor===1&&st.x<44)st.climb={pts:[[st.x,92],...SUP],i:0,up:true};
+  else if(st.floor===2&&st.x<34){
+    const D=[[21,46,'side','both'],[21,66,'back','both'],[7,66,'side','lo'],[7,92,'front','lo']];
+    st.climb={pts:[[st.x,46],...D],i:0,up:false};
+  }
+  else say(st.floor===1?'樓梯在左邊。':'下樓的樓梯在左邊。','');
+}
+function climbStep(dt){
+  const c=st.climb,a=c.pts[c.i],b=c.pts[c.i+1];
+  const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;
+  c.u=(c.u||0)+dt*(dy?22:30)*ROOM_K/L;
+  if(dx)st.dir=dx>0?1:-1;
+  c.face=b[2];c.clip=b[3];
+  const u=Math.min(1,c.u);st.x=a[0]+dx*u;st.fy=a[1]+dy*u;
+  if(c.u>=1){c.i++;c.u=0;if(c.i>=c.pts.length-1){st.climb=null;st.floor=c.up?2:1;st.dir=1}}
+}
+// right flight (x15-27, y53-69) cut out of house_inside, wall and shadow pixels removed
+let FL2=null;
+function flight2(){
+  if(FL2)return FL2;
+  FL2=cv(13,17);const x=FL2.getContext('2d',{willReadFrequently:true});
+  x.drawImage(IMG['room/house_inside'],15,53,13,17,0,0,13,17);
+  const d=x.getImageData(0,0,13,17),p=d.data,bg=[[231,225,218],[226,220,212],[203,197,189]];
+  for(let i=0;i<p.length;i+=4)if(bg.some(b=>b[0]===p[i]&&b[1]===p[i+1]&&b[2]===p[i+2]))p[i+3]=0;
+  x.putImageData(d,0,0);return FL2;
+}
+// wall clock 5x5: four hour marks, long minute hand (2 px) and short hour hand (1 px), 8 directions
+// game time: morning from 07:10, evening from 18:40, one game minute per real second
+function clock(c,x,y){
+  const m=(st.night?18*60+40:7*60+10)+st.t,mn=m%60,hr=(m/60)%12;
+  const px=(a,r)=>{const t=a*Math.PI*2,sx=Math.sin(t),sy=-Math.cos(t),k=r/Math.max(Math.abs(sx),Math.abs(sy));return[Math.round(2+sx*k),Math.round(2+sy*k)]};
+  const q=a=>Math.round(a*8)/8;
+  c.fillStyle='#292320';for(const [i,j] of [[2,0],[4,2],[2,4],[0,2]])c.fillRect(x+i,y+j,1,1);
+  c.fillStyle='#514943';c.fillRect(x+2,y+2,1,1);
+  const am=q(mn/60),ah=q(hr/12);
+  for(const r of [1,2]){const [i,j]=px(am,r);c.fillRect(x+i,y+j,1,1)}
+  {const [i,j]=px(ah,1);c.fillRect(x+i,y+j,1,1)}
+}
+// night lighting: an even ambient dim over the whole room (darker than day, still easy to see),
+// plus one soft ring of warm light around each source. fix = draw a placeholder fixture (until the real lamps arrive)
+const LIGHTS=[
+  {t:'pt',x:56,y:54,r:21,f:1,fix:1},           // living room ceiling light
+  {t:'pt',x:112,y:61,r:18,f:1},                // pendant (chain_light) bulb over the dining table
+  {t:'pt',x:58,y:7,r:21,f:2,fix:1},            // bedroom ceiling light
+  {t:'bar',x:39,y0:73,y1:86,r:12,f:1}];        // floor lamp strip
+const NIGHT_DIM=.2,FADE=1.5,FLOORS={1:[53,96],2:[6,50]};   // a ring never crosses into the other floor
+let LM=null;
+// furniture as clickable objects (same rules as the street: white outline inside the view, yellow outside)
+const FNAME={shelf:['書櫃','書和一盆小植物，都是平常的樣子。'],lamp_on_floor:['落地燈','燈條亮著。'],carpet:['地毯','踩起來軟軟的。'],
+  sofa:['沙發','坐墊還留著一點凹痕。'],family_capture:['掛畫','色塊拼成的抽象畫。'],window:['窗戶','外面看得到街道。'],
+  tvshelf:['電視櫃','遙控器放在上面。'],tv:['電視','沒有開。'],refrige:['冰箱','冰箱低低地運轉著。'],top_shelf:['吊櫃','碗盤收得很整齊。'],
+  counter:['流理台','水槽是乾的。'],eletric_pot:['電鍋','裡面還有一點白飯。'],chain_light:['吊燈','吊燈。'],clock:['時鐘','時鐘正常地走著。'],
+  plant:['盆栽','葉子有點垂。'],shoes_shelf:['鞋櫃','鞋子排得很整齊。'],desk:['茶几','上面放著幾本雜誌。'],dinner_chair:['餐椅','餐椅。'],
+  dinner_table:['餐桌','桌面擦得很乾淨。'],working_chair_0004:['椅子','靠墊有點舊了。'],working_table:['書桌','抽屜裡是平常用的文具。'],
+  bed_shelf:['床頭櫃','床頭櫃。'],backpack:['書包','明天要用的課本都裝好了。'],alarm:['鬧鐘','設在每天早上的同一個時間。'],lamp:['檯燈','檯燈。'],book_shelf:['書架','課本和幾本小說。'],cloth_shelf:['衣櫃','制服掛在最外面。'],bed_1:['床','棉被沒有摺。']};
+const ROBJ=FURN.filter(f=>f[0]!=='room/carpet').map(f=>{const key=f[0]==='clock'?'clock':f[0].slice(5),n=FNAME[key]||[key,key];
+  return{rf:1,img:f[0],x:f[1],y:f[2],w:f[0]==='clock'?5:0,h:f[0]==='clock'?5:0,flip:f[4],front:f[3],name:n[0],calm:n[1]}});
+function roomObjsReady(){for(const o of ROBJ)if(!o.w){const im=IMG[o.img];o.w=im.width;o.h=im.height}}
+function lightMaps(){
+  if(LM)return LM;
+  const d=cv(150,112),w=cv(150,112),dx=d.getContext('2d'),wx=w.getContext('2d');
+  const D=dx.createImageData(150,112),W=wx.createImageData(150,112);
+  for(let y=0;y<112;y++)for(let x=0;x<150;x++){
+    let I=0;
+    for(const l of LIGHTS){
+      if(y<FLOORS[l.f][0]||y>=FLOORS[l.f][1])continue;
+      const dist=l.t==='bar'?Math.hypot(x-l.x,y-Math.max(l.y0,Math.min(l.y1,y))):Math.hypot(x-l.x,y-l.y);
+      // full light inside r, then a half-way band from r out to r*FADE between light and background;
+      // overlapping rings don't add up: the brightest level wins
+      if(dist<l.r)I=1;else if(dist<l.r*FADE)I=Math.max(I,.5);
+    }
+    const k=(y*150+x)*4;
+    D.data[k]=16;D.data[k+1]=18;D.data[k+2]=44;D.data[k+3]=Math.round(255*NIGHT_DIM*(1-I*.7));
+    W.data[k]=255;W.data[k+1]=200;W.data[k+2]=130;W.data[k+3]=Math.round(255*.22*I);
+  }
+  dx.putImageData(D,0,0);wx.putImageData(W,0,0);
+  return LM={d,w};
+}
+function renderRoom(){
+  const w=nat.width,h=nat.height;
+  const camX=Math.round(w>=RM.w?RM.w/2-w/2:Math.max(0,Math.min(RM.w-w,st.x-w/2)));
+  const tgt=h>=RM.h?RM.h/2:(st.fy<56?26:78);
+  st.rcy=st.rcy==null?tgt:st.rcy+(tgt-st.rcy)*.12;
+  const camY=Math.round(h>=RM.h?RM.h/2-h/2:Math.max(0,Math.min(RM.h-h,st.rcy-h/2)));
+  view={x:camX,y:camY,w,h};
+  const X=v=>v-camX,Y=v=>v-camY;
+  nx.clearRect(0,0,w,h);
+  // balcony: the outside shows through
+  nx.fillStyle=st.night?'#202836':'#d4e1d6';nx.fillRect(X(94),Y(0),56,50);
+  nx.drawImage(IMG[st.night?'sky_n':'sky'],40,0,56,50,X(94),Y(0),56,50);
+  nx.drawImage(aerial('bld_far',.3,.22),196,4,56,50,X(94),Y(0),56,50);
+  // room layer
+  rcx.clearRect(0,0,150,112);rcx.drawImage(IMG['room/house_inside'],0,0);
+  const fimg=f=>IMG[f[0]];
+  const put=f=>{if(f[0]==='clock')return clock(rcx,f[1],f[2]);const im=fimg(f);
+    if(f[4]){rcx.save();rcx.translate(f[1]+im.width,f[2]);rcx.scale(-1,1);rcx.drawImage(im,0,0);rcx.restore()}else rcx.drawImage(im,f[1],f[2])};
+  for(const f of FURN)if(!f[3])put(f);
+  // doormat (placeholder until drawn)
+  rcx.fillStyle='#6b5a48';rcx.fillRect(MAT.x,MAT.y,MAT.w,MAT.h);rcx.fillStyle='#54463a';rcx.fillRect(MAT.x+1,MAT.y+1,MAT.w-2,MAT.h-2);
+  const c=st.climb;
+  if(c){rcx.save();rcx.beginPath();rcx.rect(0,53,150,59);if(c.clip==='both')rcx.rect(0,0,150,46);   // above: only what rises out of the hole, the 2F floor's front edge covers the rest
+    rcx.clip();hero(rcx,st.x,st.fy,1,c.face);rcx.restore()}
+  else{hero(rcx,st.x,st.fy,1);if(eAvail())ehint(rcx,st.x,st.fy)}
+  for(const l of LIGHTS)if(l.fix){rcx.fillStyle='#3e372e';rcx.fillRect(l.x-3,l.y-1,6,1);rcx.fillStyle=st.night?'#fff3d6':'#d8d2c8';rcx.fillRect(l.x-3,l.y,6,1)}
+  if(c)rcx.drawImage(flight2(),15,53);   // the right flight stands in front of the hero while climbing
+  for(const f of FURN)if(f[3])put(f);
+  rcx.globalCompositeOperation='source-atop';
+  if(st.night){const L=lightMaps();rcx.drawImage(L.d,0,0);rcx.drawImage(L.w,0,0)}
+  else{rcx.fillStyle='rgba(255,176,96,.08)';rcx.fillRect(0,0,150,112)}
+  rcx.globalCompositeOperation='source-over';
+  nx.drawImage(rc,X(0),Y(0));
+  present(camX,camY,w,h);
+}
+
+// close-up: dims the game and shows a picture (drink tilted 35 degrees left, flyer straight); any click or key closes it
+const GOLD=.1,SPD=35,ROOM_K=.5;   // SPD = walking speed, px per second; indoors everything runs at ROOM_K
+function spd(){return SPD*(st.scene==='room'?ROOM_K:1)}   // chance of the gold can
+function drawClose(){
+  const c=st.close,im=IMG[c.img],k=Math.min(1,(st.t-c.t0)/.2);
+  sx.fillStyle='rgba(0,0,0,'+(.6*k).toFixed(3)+')';sx.fillRect(0,0,scr.width,scr.height);
+  const s=Math.max(1,Math.floor(Math.min(scr.height*.8/im.height,scr.width*.8/im.width)));
+  sx.save();sx.globalAlpha=k;sx.translate(scr.width/2,scr.height/2);sx.rotate(c.rot*Math.PI/180);
+  sx.imageSmoothingEnabled=false;sx.drawImage(im,-im.width*s/2,-im.height*s/2,im.width*s,im.height*s);sx.restore();
+}
+// ================= game flow: title, story, controls, days, narration, ending, archive, languages =================
+// translations keyed by the Chinese text: [English, Japanese]
+const I18N={
+'視實':['In Sight','視実'],'點擊空白處開始':['Click anywhere to start','空白をクリックしてスタート'],'事件圖鑑':['Archive','事件図鑑'],
+'事件':['Strange events','不思議な出来事'],'成就':['Achievements','実績'],'返回':['Back','戻る'],'點擊繼續':['Click to continue','クリックで続ける'],
+'移動':['Move','移動'],'上下樓梯、出門、睡覺':['Stairs, go out, sleep','階段・外出・就寝'],'和環境互動':['Interact with things around you','周りのものを調べる'],
+'星期一':['Monday','月曜日'],'星期二':['Tuesday','火曜日'],'星期三':['Wednesday','水曜日'],'星期四':['Thursday','木曜日'],'星期五':['Friday','金曜日'],
+'放學':['After school','放課後'],
+'上了一整天的課。':['A whole day of classes.','一日中、授業だった。'],
+'數學課、英文課，還有一場臨時小考。':['Math, English, and a surprise quiz.','数学、英語、それに抜き打ちの小テスト。'],
+'午休睡得太沉，下午的課幾乎沒聽進去。':['I slept too deeply at lunch and barely heard the afternoon classes.','昼休みに寝すぎて、午後の授業はほとんど頭に入らなかった。'],
+'黑板寫滿又擦掉，擦掉又寫滿。':['The blackboard filled up and was wiped clean, again and again.','黒板が埋まっては消され、消されては埋まった。'],
+'我回來了。':["I'm home.",'ただいま。'],'今天上課好累。':['Classes wore me out today.','今日の授業は疲れた。'],
+'終於到家了。':['Finally home.','やっと家に着いた。'],'今天的課好長。':['Today felt so long.','今日の授業は長かった。'],
+'星期三，一週才過了一半。':["Wednesday. The week's only half over.",'水曜日。まだ一週間の半分だ。'],
+'回來了。':['Back home.','帰ってきた。'],'明天就星期五了。':["Tomorrow's Friday.",'明日はもう金曜日だ。'],
+'要走近一點才行。':['I need to get closer.','もう少し近づかないと。'],
+'出門上學':['Leave for school','学校へ行く'],'去學校':['Go to school','学校へ向かう'],'回家':['Go home','家に帰る'],
+'上樓睡覺':['Go upstairs to sleep','二階で寝る'],'睡覺':['Go to bed','寝る'],'走出畫布':['Walk off the canvas','キャンバスの外へ'],'成就解鎖：':['Achievement unlocked: ','実績解除：'],
+'金色的 HOLA':['Golden HOLA','金色の HOLA'],
+'在床邊按 E 睡覺。':['Press E by the bed to sleep.','ベッドのそばで E を押して眠る。'],'該出門上學了。':['I should head to school.','そろそろ学校に行かないと。'],
+'已經放學了，回家吧。':["School's over. Let's go home.",'もう放課後だ。帰ろう。'],'按 E 出門。':['Press E to go out.','E で外に出る。'],
+'樓梯在左邊。':['The stairs are to the left.','階段は左にある。'],'下樓的樓梯在左邊。':['The stairs down are to the left.','下りの階段は左にある。'],
+'遠處的家門。':['The front door, far away.','遠くの玄関。'],'遠處的校門。':['The school gate, far away.','遠くの校門。'],
+'……畫布的邊緣，好像走得出去。':['...It looks like I could walk off the edge of the canvas.','……キャンバスの端から、外に出られそうだ。'],
+'買了一罐 HOLA。':['Got a can of HOLA.','HOLA を一本買った。'],'是金色包裝的 HOLA！':['A golden HOLA can!','金色の HOLA だ！'],
+// objects
+'路燈':['streetlight','街灯'],'販賣機':['vending machine','自販機'],'長椅':['bench','ベンチ'],'垃圾桶':['trash can','ゴミ箱'],'公車站牌':['bus stop sign','バス停'],
+'時刻表':['timetable','時刻表'],'尋貓傳單':['lost cat flyer','迷い猫のチラシ'],'塗鴉':['graffiti','落書き'],'牆上的藤蔓':['vines on the wall','壁のツタ'],
+'校門':['school gate','校門'],'家門':['front door','玄関'],'圍牆':['wall','塀'],'畫面':['picture','画面'],
+'一支普通的路燈。':['An ordinary streetlight.','ごく普通の街灯。'],'長椅，摸起來有點涼。':['A bench. It feels a little cold.','ベンチ。触ると少しひんやりする。'],
+'垃圾桶，蓋子關得好好的。':['A trash can. The lid is shut tight.','ゴミ箱。フタはきちんと閉まっている。'],'公車站。還要等一下。':["A bus stop. The bus won't come for a while.",'バス停。バスはまだ来ない。'],
+'時刻表。下一班車還要等一下。':['The timetable. The next bus is a while away.','時刻表。次のバスはまだ先だ。'],
+'一張尋貓傳單，上面印著聯絡電話。':['A lost cat flyer with a phone number on it.','迷い猫のチラシ。連絡先が書いてある。'],
+'牆上的塗鴉寫著 GOOD。':['The graffiti on the wall says GOOD.','壁の落書きには GOOD と書いてある。'],'牆上的藤蔓。':['Vines on the wall.','壁を這うツタ。'],
+'校門。':['The school gate.','校門。'],'灰色的水泥牆。':['A gray concrete wall.','灰色のコンクリート塀。'],
+'那裡只剩下鉛筆的草稿線。':['Only pencil sketch lines are left there.','そこには鉛筆の下書き線しか残っていない。'],
+'路燈正一點一點沉進地面。':['The streetlight is sinking into the ground, bit by bit.','街灯が少しずつ地面に沈んでいく。'],
+'販賣機的面板一片空白。':["The vending machine's panel is completely blank.",'自販機のパネルが真っ白だ。'],
+'販賣機變成了一台巨大的遊戲機。':['The vending machine has turned into a giant game console.','自販機が巨大なゲーム機になっている。'],
+'飲料閃著不存在的顏色。':["The drinks flicker in colors that don't exist.",'飲み物が存在しない色で光っている。'],
+'按鈕上的字全換成看不懂的語言。':["The button labels are in a language I can't read.",'ボタンの文字が全部読めない言語になっている。'],
+'垃圾桶的蓋子自己浮了起來。':["The trash can's lid is floating on its own.",'ゴミ箱のフタがひとりでに浮いている。'],
+'傳單上的貓變成了……別的東西。':['The cat on the flyer has turned into... something else.','チラシの猫が……別の何かになっている。'],
+'塗鴉的字變成了 NOPE。':['The graffiti now says NOPE.','落書きの文字が NOPE に変わっている。'],
+'塗鴉睜開了一隻眼睛，正看著這邊。':['The graffiti has opened an eye. It is looking this way.','落書きが片目を開けて、こっちを見ている。'],
+'塗鴉只剩下草稿線。':['Only the sketch lines of the graffiti are left.','落書きが下書きの線だけになっている。'],
+'藤蔓上開出了一朵花。':['A flower has bloomed on the vine.','ツタに花が一輪咲いている。'],'藤蔓裡有東西張開了嘴。':['Something in the vines opened its mouth.','ツタの中で何かが口を開けた。'],
+'這一段牆只剩下草稿。':['This stretch of wall is only a sketch.','この区間の塀は下書きしかない。'],
+'畫面缺了一塊，露出底下灰白相間的格子。':['A piece of the picture is missing, showing a gray-and-white grid underneath.','画面の一部が欠けて、下の灰色と白の格子がのぞいている。'],
+// furniture
+'書櫃':['bookcase','本棚'],'書和一盆小植物，都是平常的樣子。':['Books and a small plant, same as always.','本と小さな鉢植え。いつも通りだ。'],
+'落地燈':['floor lamp','フロアライト'],'燈條亮著。':['The light strip is on.','ライトがついている。'],
+'沙發':['sofa','ソファ'],'坐墊還留著一點凹痕。':['The cushion still has a little dent in it.','クッションに少しへこみが残っている。'],
+'掛畫':['painting','絵'],'色塊拼成的抽象畫。':['An abstract painting made of color blocks.','色の塊でできた抽象画。'],
+'窗戶':['window','窓'],'外面看得到街道。':['You can see the street outside.','外に通りが見える。'],
+'電視櫃':['TV stand','テレビ台'],'遙控器放在上面。':['The remote is sitting on top.','リモコンが置いてある。'],
+'電視':['TV','テレビ'],'沒有開。':["It's off.",'ついていない。'],
+'冰箱':['fridge','冷蔵庫'],'冰箱低低地運轉著。':['The fridge hums quietly.','冷蔵庫が低くうなっている。'],
+'吊櫃':['wall cabinet','吊り戸棚'],'碗盤收得很整齊。':['The dishes are neatly put away.','食器がきれいに片付いている。'],
+'流理台':['kitchen counter','流し台'],'水槽是乾的。':['The sink is dry.','シンクは乾いている。'],
+'電鍋':['rice cooker','炊飯器'],'裡面還有一點白飯。':["There's still a little rice inside.",'中にご飯が少し残っている。'],
+'吊燈':['pendant light','ペンダントライト'],'吊燈。':['A pendant light.','ペンダントライト。'],
+'時鐘':['clock','時計'],'時鐘正常地走著。':['The clock is ticking normally.','時計は普通に動いている。'],
+'盆栽':['potted plant','鉢植え'],'葉子有點垂。':['The leaves are drooping a little.','葉が少ししおれている。'],
+'鞋櫃':['shoe cabinet','靴箱'],'鞋子排得很整齊。':['The shoes are lined up neatly.','靴がきれいに並んでいる。'],
+'茶几':['coffee table','ローテーブル'],'上面放著幾本雜誌。':['A few magazines lie on it.','雑誌が何冊か置いてある。'],
+'餐椅':['dining chair','ダイニングチェア'],'餐椅。':['A dining chair.','ダイニングチェア。'],
+'餐桌':['dining table','ダイニングテーブル'],'桌面擦得很乾淨。':['The tabletop is wiped clean.','テーブルはきれいに拭いてある。'],
+'椅子':['chair','椅子'],'靠墊有點舊了。':['The cushion is a bit worn.','クッションが少しくたびれている。'],
+'書桌':['desk','机'],'抽屜裡是平常用的文具。':['The drawers hold my usual stationery.','引き出しにはいつもの文房具が入っている。'],
+'床頭櫃':['nightstand','ナイトテーブル'],'床頭櫃。':['A nightstand.','ナイトテーブル。'],
+'床':['bed','ベッド'],'棉被沒有摺。':["The blanket isn't folded.",'布団はたたんでいない。'],
+'書包':['school bag','通学カバン'],'明天要用的課本都裝好了。':["Tomorrow's textbooks are already packed.",'明日の教科書はもう入れてある。'],
+'鬧鐘':['alarm clock','目覚まし時計'],'設在每天早上的同一個時間。':['Set for the same time every morning.','毎朝同じ時間にセットしてある。'],
+'檯燈':['desk lamp','電気スタンド'],'檯燈。':['A desk lamp.','電気スタンド。'],
+'書架':['wall shelf','壁の棚'],'課本和幾本小說。':['Textbooks and a few novels.','教科書と小説が何冊か。'],
+'衣櫃':['wardrobe','クローゼット'],'制服掛在最外面。':['My uniform hangs at the front.','制服が一番手前にかかっている。'],
+// archive names
+'草稿線':['Sketch Lines','下書きの線'],'下沉的路燈':['Sinking Streetlight','沈む街灯'],'空白的販賣機':['Blank Vending Machine','真っ白な自販機'],
+'巨大遊戲機':['Giant Game Console','巨大ゲーム機'],'不存在的顏色':["Colors That Don't Exist",'存在しない色'],'看不懂的按鈕':['Unreadable Buttons','読めないボタン'],
+'浮起的蓋子':['Floating Lid','浮かぶフタ'],'傳單上的……':["The Flyer's...",'チラシの……'],'睜眼的塗鴉':['The Graffiti Opens an Eye','目を開けた落書き'],
+'藤蔓開花':['Blooming Vine','咲いたツタ'],'張嘴的藤蔓':['Vine with a Mouth','口を開けるツタ'],'破圖':['Torn Canvas','欠けた画面'],
+// story
+'我住在一條很普通的街上。':['I live on a very ordinary street.','ぼくは、ごく普通の通りに住んでいる。'],
+'每天早上沿著同一道圍牆走去學校，傍晚再沿著同一道圍牆走回家。':['Every morning I walk to school along the same wall, and every evening I walk home along it again.','毎朝同じ塀に沿って学校へ行き、夕方また同じ塀に沿って帰ってくる。'],
+'販賣機、長椅、路燈、牆上的塗鴉——它們每天都在同一個位置。':['The vending machine, the bench, the streetlights, the graffiti — they are in the same place every day.','自販機、ベンチ、街灯、壁の落書き——どれも毎日同じ場所にある。'],
+'至少，在我看著它們的時候是這樣。':["At least, they are while I'm looking at them.",'少なくとも、ぼくが見ているあいだは。'],
+'聽說我們看見的世界，只是光剛好落進眼睛的那一小塊。':['They say the world we see is only the small patch of light that happens to land in our eyes.','ぼくらが見ている世界は、たまたま目に入った光のほんの一部にすぎないらしい。'],
+'那麼，在我沒有看著的地方呢？':["So what about the places I'm not looking at?",'じゃあ、ぼくが見ていない場所は？'],
+// ending
+'光，只在被看見的時候才存在；':['Light only exists while it is being seen;','光は、見られているあいだしか存在しない。'],
+'如果世界，也是如此——':['if the world is the same —','もし世界も、同じなのだとしたら——'],
+'那麼那些我們沒有看見的，此刻正被安排成什麼樣子？':["then what is being arranged, right now, in everything we don't see?",'ぼくらが見ていないものは、今この瞬間、どんなふうに用意されているのだろう。'],
+'你確定，你背後的那條街，還是原本的樣子嗎？':['Are you sure the street behind you still looks the way it did?','きみの背後の通りは、本当にさっきのままだろうか。'],
+'你確定，那些你從沒看過的地方，真的存在嗎？':["Are you sure the places you've never seen really exist?",'一度も見たことのない場所は、本当に存在するのだろうか。'],
+'在視野之外，我們又能確定什麼？':['Outside our field of view, what can we be sure of?','視界の外で、ぼくらは何を確かめられるだろう。'],
+// narration
+'七點十分，鬧鐘準時響了。':['7:10. The alarm went off right on time.','七時十分。目覚ましが時間どおりに鳴った。'],'又是平常的一天。':['Just another ordinary day.','いつも通りの一日だ。'],
+'今天天氣不錯。':['Nice weather today.','今日はいい天気だ。'],'從家裡走到學校，大概五分鐘。':["It's about a five-minute walk from home to school.",'家から学校までは歩いて五分くらい。'],
+'販賣機、長椅、垃圾桶，每天都在同一個位置。':['The vending machine, the bench, the trash can — same place every day.','自販機、ベンチ、ゴミ箱。毎日同じ場所にある。'],
+'閉著眼睛應該也走得到。':['I could probably walk this with my eyes closed.','目をつぶっても歩けそうだ。'],
+'到了。':['Here.','着いた。'],'今天也沒有遲到。':['Not late today either.','今日も遅刻しなかった。'],
+'放學了，回家吧。':["School's out. Time to go home.",'放課後だ。帰ろう。'],'今天也結束了。':['Another day over.','今日も終わった。'],
+'醒來的時候，好像有哪裡不一樣。':['When I woke up, something felt different.','目が覚めたとき、何かが違う気がした。'],'……只是錯覺吧。':['...Probably just my imagination.','……気のせいだろう。'],
+'我只看得到我正看著的地方。':["I can only see where I'm looking.",'ぼくに見えるのは、今見ている場所だけだ。'],'這不是理所當然的嗎？':["Isn't that obvious?",'そんなの、当たり前じゃないか。'],
+'背後的那段路，現在是什麼樣子？':['What does the road behind me look like right now?','背後の道は、今どうなっているんだろう。'],
+'回頭的話，它一定還是原本的樣子。':["If I turn around, it'll surely look the same as before.",'振り返れば、きっと元のままだ。'],
+'剛剛經過的東西，我其實沒有每一個都看清楚。':["I didn't really get a good look at everything I just passed.",'さっき通り過ぎたもの、全部ちゃんと見たわけじゃない。'],
+'回家的路，和早上是同一條。':['The way home is the same road as this morning.','帰り道は、朝と同じ道だ。'],
+'我看不見的地方，現在還在嗎？':["Are the places I can't see still there right now?",'ぼくに見えない場所は、今もちゃんとあるんだろうか。'],
+'鬧鐘又響了，和昨天同一個時間。':['The alarm rang again, same time as yesterday.','また目覚ましが鳴った。昨日と同じ時間に。'],'和前天也是。':['And the day before.','一昨日とも。'],
+'同樣的門，同樣的路。':['Same door, same road.','同じドア、同じ道。'],'同樣的我。':['Same me.','同じぼく。'],
+'眼角好像閃過了什麼。':['Something flickered at the corner of my eye.','目の端で何かが動いた気がした。'],'轉過去看，什麼都沒有。':['When I turned to look, there was nothing.','振り向いても、何もない。'],
+'今天也到了。':['Made it today too.','今日も着いた。'],'明天也會到的吧。':["I'll make it tomorrow too, I guess.",'明日もきっと着くんだろう。'],
+'今天和昨天，有什麼不一樣嗎？':['Was today any different from yesterday?','今日と昨日、何か違っただろうか。'],'說不出來。':["I can't say.",'うまく言えない。'],
+'第幾天了？':['What day is it now?','何日目だっけ。'],'……其實也不重要。':['...Not that it matters.','……別にどうでもいいか。'],
+'每天都一樣，所以不用看也知道。':['Every day is the same, so I know without looking.','毎日同じだから、見なくてもわかる。'],'……真的知道嗎？':['...Do I really?','……本当に？'],
+'只要我一看過去，它們就會恢復原狀。':['The moment I look over, everything goes back to normal.','ぼくが目を向けた瞬間、全部元に戻る。'],
+'像是在等我看它們一樣。':['As if they were waiting for me to look.','まるで、見られるのを待っているみたいに。'],
+'這條路，好像越走越短了。':['This road seems to get shorter every day.','この道、だんだん短くなっている気がする。'],'還是我越走越快？':['Or am I just walking faster?','それとも、ぼくが速くなっているだけ？'],
+'明天，大概也一樣。':['Tomorrow will probably be the same.','明日も、たぶん同じだ。'],'大概。':['Probably.','たぶん。'],
+'今天特別安靜。':["It's unusually quiet today.",'今日はやけに静かだ。'],'沒有風，也沒有鳥叫。':['No wind, no birds.','風もない。鳥の声もしない。'],
+'整條街安靜得像一幅畫。':['The whole street is as still as a painting.','通り全体が、絵みたいに静まり返っている。'],'……一幅畫？':['...A painting?','……絵？'],
+'每一塊磚的邊緣，都整齊得不太自然。':['The edge of every brick is unnaturally neat.','レンガの縁が、どれも不自然なほど整っている。'],
+'好像是被一格一格畫上去的。':['As if they were drawn in, one pixel at a time.','まるで一マスずつ描き込まれたみたいだ。'],
+'門打不開。':["The gate won't open.",'門が開かない。'],'……這條街，好像是一張畫布。':['...This street might be a canvas.','……この通りは、キャンバスなのかもしれない。'],
+};
+function tr(s){if(!s||st.lang==='zh')return s;const e=I18N[s];return e?e[st.lang==='en'?0:1]:s}
+function far(name){const n=tr(name);return st.lang==='en'?`The ${n} over there looks normal.`:st.lang==='ja'?`遠くの${n}。特に変わったところはない。`:`遠處的${name}，看起來沒什麼異常。`}
+const SCHOOL=['上了一整天的課。','數學課、英文課，還有一場臨時小考。','午休睡得太沉，下午的課幾乎沒聽進去。','黑板寫滿又擦掉，擦掉又寫滿。'];
+const WDAY=['星期一','星期二','星期三','星期四','星期五'];
+const STORY=['我住在一條很普通的街上。','每天早上沿著同一道圍牆走去學校，傍晚再沿著同一道圍牆走回家。','販賣機、長椅、路燈、牆上的塗鴉——它們每天都在同一個位置。',
+  '至少，在我看著它們的時候是這樣。','聽說我們看見的世界，只是光剛好落進眼睛的那一小塊。','那麼，在我沒有看著的地方呢？'];
+const ENDING=['光，只在被看見的時候才存在；','如果世界，也是如此——','那麼那些我們沒有看見的，此刻正被安排成什麼樣子？','你確定，你背後的那條街，還是原本的樣子嗎？','你確定，那些你從沒看過的地方，真的存在嗎？','在視野之外，我們又能確定什麼？'];
+// narration per weekday: wake (bed), out (leaving the house), mid (street x200), gate (x395), pm (after school), bed (evening, 2F)
+const NARR=[
+ {wake:['七點十分，鬧鐘準時響了。','又是平常的一天。'],out:['今天天氣不錯。','從家裡走到學校，大概五分鐘。'],mid:['販賣機、長椅、垃圾桶，每天都在同一個位置。','閉著眼睛應該也走得到。'],gate:['到了。','今天也沒有遲到。'],pm:['放學了，回家吧。'],home:['我回來了。','今天上課好累。'],bed:['今天也結束了。']},
+ {wake:['醒來的時候，好像有哪裡不一樣。','……只是錯覺吧。'],out:['我只看得到我正看著的地方。','這不是理所當然的嗎？'],mid:['背後的那段路，現在是什麼樣子？','回頭的話，它一定還是原本的樣子。'],gate:['到了。','剛剛經過的東西，我其實沒有每一個都看清楚。'],pm:['回家的路，和早上是同一條。'],home:['終於到家了。','今天的課好長。'],bed:['我看不見的地方，現在還在嗎？']},
+ {wake:['鬧鐘又響了，和昨天同一個時間。','和前天也是。'],out:['同樣的門，同樣的路。','同樣的我。'],mid:['眼角好像閃過了什麼。','轉過去看，什麼都沒有。'],gate:['今天也到了。','明天也會到的吧。'],pm:['今天和昨天，有什麼不一樣嗎？'],home:['我回來了。','星期三，一週才過了一半。'],bed:['說不出來。']},
+ {wake:['第幾天了？','……其實也不重要。'],out:['每天都一樣，所以不用看也知道。','……真的知道嗎？'],mid:['只要我一看過去，它們就會恢復原狀。','像是在等我看它們一樣。'],gate:['這條路，好像越走越短了。','還是我越走越快？'],pm:['明天，大概也一樣。'],home:['回來了。','明天就星期五了。'],bed:['大概。']},
+ {wake:['今天特別安靜。','沒有風，也沒有鳥叫。'],out:['整條街安靜得像一幅畫。','……一幅畫？'],mid:['每一塊磚的邊緣，都整齊得不太自然。','好像是被一格一格畫上去的。'],gate:['門打不開。','……這條街，好像是一張畫布。']}];
+// ---- narration: one line at a time; pauses while an interaction caption, close-up or black screen is showing
+const padEl=document.getElementById('pad');
+const NQ={q:[],cur:null,left:0,gap:0},narEl=document.getElementById('nar');
+function narrate(lines){if(lines)NQ.q.push(...lines)}
+function narrStep(dt){
+  const busy=sub.classList.contains('on')||st.close||st.mode!=='play'||st.fadeAt||st.end;
+  if(st.end){NQ.q=[];NQ.cur=null}
+  if(busy){narEl.classList.remove('on');return}
+  if(NQ.cur){narEl.classList.add('on');NQ.left-=dt;if(NQ.left<=0){NQ.cur=null;narEl.classList.remove('on');NQ.gap=.6}return}
+  if(NQ.gap>0){NQ.gap-=dt;return}
+  if(NQ.q.length){NQ.cur=NQ.q.shift();NQ.left=1.6+tr(NQ.cur).length*(st.lang==='en'?.045:.13);narEl.textContent=tr(NQ.cur);narEl.classList.add('on')}
+}
+function trig(k){if(st.nf[k])return;st.nf[k]=1;narrate((NARR[st.day]||{})[k])}
+function triggers(){
+  if(st.scene==='street'&&!st.balc&&!st.night&&!st.free){if(st.x>=200)trig('mid');if(st.x>=395&&st.day<4)trig('gate')}
+  if(st.scene==='room'&&st.night&&st.floor===2&&!st.climb&&!st.nf.bed){trig('bed');narrate(['在床邊按 E 睡覺。'])}
+}
+// ---- black screens: lines fade in one by one; a click shows them all, the next click moves on
+const ovEl=document.getElementById('ov');let ovDone=null,ovT=[],ovAuto=0;
+function screen(lines,o={}){
+  st.mode=o.mode||'screen';ovT.forEach(clearTimeout);ovT=[];clearTimeout(ovAuto);ovAuto=0;
+  // appear at once: no fade-in, so nothing of the world shows through while it comes up
+  ovEl.style.transition='none';ovEl.className='on';void ovEl.offsetWidth;ovEl.style.transition='';
+  ovEl.innerHTML=lines.map(l=>`<p class="${l.cls||o.cls||''}">${l.html||esc(tr(l))}</p>`).join('')+(o.auto?'':`<p class="foot">${esc(tr('點擊繼續'))}</p>`);
+  const ps=[...ovEl.querySelectorAll('p:not(.foot)')],foot=ovEl.querySelector('.foot'),step=o.step==null?2.2:o.step;
+  ps.forEach((p,i)=>ovT.push(setTimeout(()=>p.classList.add('in'),60+i*step*1000)));
+  // safety: a screen can only be left after it has been up for o.min seconds (and 0.8 s after everything shows)
+  ovMin=performance.now()+(o.min||0)*1000;
+  ovReady=performance.now()+Math.max((o.min||0)*1000,(60+(ps.length-1)*step*1000)+800);
+  if(foot)ovT.push(setTimeout(()=>foot.classList.add('in'),ovReady-performance.now()));
+  ovDone=()=>{ovDone=null;ovEl.classList.add('fade');setTimeout(()=>{ovEl.className='';ovEl.innerHTML='';o.done&&o.done()},600)};
+  if(o.auto)ovAuto=setTimeout(()=>ovDone&&ovDone(),o.auto*1000);
+}
+let ovReady=0,ovMin=0;
+ovEl.addEventListener('click',()=>{
+  if(ovAuto||!ovDone)return;
+  const ps=[...ovEl.querySelectorAll('p:not(.in):not(.foot)')];
+  if(ps.length){ovT.forEach(clearTimeout);ovT=[];ps.forEach(p=>p.classList.add('in'));ovReady=Math.max(ovMin,performance.now()+800);
+    const f=ovEl.querySelector('.foot');if(f)ovT.push(setTimeout(()=>f.classList.add('in'),ovReady-performance.now()));return}
+  if(performance.now()<ovReady)return;
+  ovDone();
+});
+function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+// ---- save data (this browser only)
+const SAVE_KEY='shijitsu_v1';let SV={lang:'zh',cleared:0,seen:[],ach:[]};
+try{Object.assign(SV,JSON.parse(localStorage.getItem(SAVE_KEY)||'{}'))}catch(e){}
+function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(SV))}catch(e){}}
+function ckey(k,id){return id==='sketch'||id==='psketch'?'sketch':k+':'+id}
+function saveSeen(k){if(!SV.seen.includes(k)){SV.seen.push(k);persist()}}
+const toastEl=document.getElementById('toast');
+function unlock(k){if(SV.ach.includes(k))return;SV.ach.push(k);persist();const a=ACH.find(x=>x.k===k);
+  toastEl.textContent=tr('成就解鎖：')+tr(a.name);toastEl.classList.add('on');setTimeout(()=>toastEl.classList.remove('on'),3200)}
+// ---- archive entries: image name (+ crop) for the thumbnail
+const CAT=[{k:'sketch',name:'草稿線',img:'vend_sk'},{k:'lamp:sink',name:'下沉的路燈',img:'lamp_short4'},{k:'vend:empty',name:'空白的販賣機',img:'vend_empty'},
+ {k:'vend:gb',name:'巨大遊戲機',img:'vend_gb'},{k:'vend:rb',name:'不存在的顏色',img:'vend_rb1'},{k:'vend:de',name:'看不懂的按鈕',img:'vend_de'},
+ {k:'trash:lid',name:'浮起的蓋子',fn:'trash'},{k:'wanted:poop',name:'傳單上的……',img:'wanted_poop'},{k:'graf:nope',name:'NOPE',img:'graf_w3'},
+ {k:'graf:eye',name:'睜眼的塗鴉',img:'graf_e1'},{k:'flower:flower',name:'藤蔓開花',img:'grass_flower',crop:[126,0,44,70]},
+ {k:'pira:pira',name:'張嘴的藤蔓',img:'pira5',crop:[286,0,40,70]},{k:'tear:tear',name:'破圖',fn:'tear'}];
+const ACH=[{k:'gold',name:'金色的 HOLA',img:'hola_gold'}];
+function thumb(e,known){
+  let c;
+  if(!known){c=cv(7,9);const x=c.getContext('2d');x.fillStyle='#5a5c66';
+    for(const [i,j,w,h] of [[1,0,5,1],[0,1,2,2],[5,1,2,3],[3,4,3,1],[2,5,2,2],[2,8,2,1]])x.fillRect(i,j,w,h)}
+  else if(e.fn==='trash'){c=cv(10,16);const x=c.getContext('2d');x.drawImage(IMG.trash,1,5);x.drawImage(IMG.trash_lid,0,0)}
+  else if(e.fn==='tear'){c=cv(24,16);const x=c.getContext('2d');checker(x,0,0,24,16);x.globalCompositeOperation='destination-in';x.beginPath();x.ellipse(12,8,11,7,0,0,7);x.fill()}
+  else{const im=IMG[e.img],r=e.crop||[0,0,im.width,im.height];c=cv(r[2],r[3]);c.getContext('2d').drawImage(im,r[0],r[1],r[2],r[3],0,0,r[2],r[3])}
+  // trim to the drawn pixels
+  const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height).data;let x0=c.width,y0=c.height,x1=-1,y1=-1;
+  for(let j=0;j<c.height;j++)for(let i=0;i<c.width;i++)if(d[(j*c.width+i)*4+3]>10){x0=Math.min(x0,i);y0=Math.min(y0,j);x1=Math.max(x1,i);y1=Math.max(y1,j)}
+  const w=x1-x0+1,h=y1-y0+1,o=cv(w,h);o.getContext('2d').drawImage(c,x0,y0,w,h,0,0,w,h);
+  const k=Math.max(1,Math.floor(148/Math.max(w,h)));o.style.width=w*k+'px';o.style.height=h*k+'px';return o;
+}
+function fillGrid(el,list,have){el.innerHTML='';for(const e of list){const kn=have.includes(e.k),f=document.createElement('figure');if(!kn)f.className='no';
+  const b=document.createElement('div');b.className='th';b.appendChild(thumb(e,kn));const cap=document.createElement('figcaption');cap.textContent=tr(e.name);f.append(b,cap);el.appendChild(f)}}
+const galEl=document.getElementById('gal');
+function openGallery(){galEl.classList.add('on');document.getElementById('title').classList.remove('on');
+  document.getElementById('gtl').textContent=tr('事件圖鑑');document.getElementById('gev').textContent=tr('事件')+'  '+SV.seen.filter(k=>CAT.some(c=>c.k===k)).length+' / '+CAT.length;
+  document.getElementById('gac').textContent=tr('成就')+'  '+SV.ach.length+' / '+ACH.length;document.getElementById('gback').textContent=tr('返回');
+  fillGrid(document.getElementById('gev_g'),CAT,SV.seen);fillGrid(document.getElementById('gac_g'),ACH,SV.ach)}
+document.getElementById('gback').addEventListener('click',()=>{galEl.classList.remove('on');document.getElementById('title').classList.add('on')});
+// ---- title: a close-up of a random stretch of street in daylight, a view circle drifting over it
+const TC={x:0,y:0,tx:0,ty:0,r:34,next:0};
+const titleEl=document.getElementById('title');
+function setLang(l){st.lang=SV.lang=l;persist();document.documentElement.lang=l==='zh'?'zh-Hant':l;
+  document.getElementById('ttl').textContent=tr('視實');document.getElementById('tgo').textContent=tr('點擊空白處開始');document.getElementById('tgal').textContent=tr('事件圖鑑');
+  document.title=tr('視實');for(const b of titleEl.querySelectorAll('[data-l]'))b.setAttribute('aria-pressed',b.dataset.l===l)}
+function toTitle(){
+  st.mode='title';st.blackBg=false;st.scene='street';st.balc=false;st.free=false;st.end=null;st.day=0;st.night=false;st.fy=FEET;st.x=60+Math.random()*280;st.lead=0;
+  for(const o of st.objs){o.a=null;o.keep=0}
+  document.getElementById('pud').style.display='none';for(const id of ['pad','sub','hud']) document.getElementById(id).style.visibility='';
+  resize();TC.x=st.x;TC.y=60;TC.next=0;setLang(SV.lang||'zh');document.getElementById('tgal').style.display=SV.cleared?'':'none';titleEl.classList.add('on');
+}
+function titleStep(dt){
+  if(st.t>TC.next){TC.tx=view.x+20+Math.random()*(view.w-40);TC.ty=view.y+15+Math.random()*(view.h-30);TC.next=st.t+3+Math.random()*2}
+  const k=1-Math.exp(-dt/1.4);TC.x+=(TC.tx-TC.x)*k;TC.y+=(TC.ty-TC.y)*k;
+}
+titleEl.addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(b&&b.dataset.l)return setLang(b.dataset.l);
+  if(b&&b.id==='tgal')return openGallery();
+  titleEl.classList.remove('on');newRun();
+});
+// ---- a run: story -> controls -> Monday
+const CTRL=()=>[{html:`<div class="ctl"><span><span class="key">←</span><span class="key">→</span></span><span>${esc(tr('移動'))}</span>
+  <span><span class="key">A</span><span class="key">D</span></span><span>${esc(tr('移動'))}</span>
+  <span><span class="key">E</span></span><span>${esc(tr('上下樓梯、出門、睡覺'))}</span>
+  <span>${MOUSE}</span><span>${esc(tr('和環境互動'))}</span></div>`}];
+const MOUSE='<svg width="44" height="60" viewBox="0 0 11 15" shape-rendering="crispEdges" style="vertical-align:middle"><path fill="#f2f0ea" d="M3 0h5v1H3zM2 1h1v1H2zM8 1h1v1H8zM1 2h1v10H1zM9 2h1v10H9zM5 1h1v5H5zM2 6h7v1H2zM2 12h1v1H2zM8 12h1v1H8zM3 13h5v1H3z"/><path fill="#ffcf5a" d="M2 2h3v4H2z"/></svg>';
+function newRun(){
+  st.seed=(Math.random()*1e9)|0;layout();st.seen.clear();st.blackBg=true;
+  screen(STORY,{done:()=>screen(CTRL(),{step:0,min:3,done:()=>beginDay(0)})});
+}
+function beginDay(d){
+  st.day=d;st.night=false;st.nf={};st.blackBg=false;NQ.q=[];NQ.cur=null;st.free=false;st.close=null;
+  for(const o of st.objs){o.a=null;o.keep=0}nextSpawn=st.t+4;keepNext=st.t+6;
+  resize();upd();enterRoom(2);st.x=54;st.dir=-1;
+  screen([WDAY[d]],{cls:'big',auto:1.8,step:0,done:()=>{st.mode='play';trig('wake')}});
+}
+function afterSchool(){
+  screen([SCHOOL[st.day]],{auto:3,step:0,done:()=>{
+    st.mode='play';st.night=true;st.nf={};NQ.q=[];NQ.cur=null;st.scene='street';st.balc=false;st.x=440;st.dir=-1;st.fy=FEET;
+    for(const o of st.objs){o.a=null;o.keep=0}nextSpawn=st.t+4;keepNext=st.t+6;upd();trig('pm')}});
+}
+function bed(){
+  if(!st.night)return say('該出門上學了。','');
+  if(st.day<4)beginDay(st.day+1);
+}
+function endingSeq(){
+  st.mode='ending';st.blackBg=true;
+  const n=SV.seen.filter(k=>CAT.some(c=>c.k===k)).length;
+  const cnt=st.lang==='en'?`You found ${n} / ${CAT.length} strange events`:st.lang==='ja'?`不思議な出来事を ${n} / ${CAT.length} 種類見つけた`:`你發現了 ${n} / ${CAT.length} 種特殊事件`;
+  setTimeout(()=>screen(ENDING,{step:2.6,done:()=>screen([{html:'THE END',cls:'huge'},{html:esc(cnt)}],{step:1.2,done:()=>{SV.cleared=1;persist();toTitle()}})}),1200);
+}
+document.getElementById('pe').addEventListener('pointerdown',e=>{e.preventDefault();if(st.mode==='play')stairs()});
+
+
+// ---- standing ranges for the gate and the front door (street coords)
+function inGate(){return st.scene==='street'&&!st.balc&&st.x>=418&&st.x<=492}
+function inDoor(){return st.scene==='street'&&!st.balc&&st.x>=-44&&st.x<=-14}
+function gateAct(){if(st.night)return say('已經放學了，回家吧。','');if(st.day===4)return freeMode();afterSchool()}
+// ---- is there something to do with E right here?
+function eAvail(){
+  if(st.mode!=='play'||st.climb||st.fadeAt||st.free||st.close||st.closeAt)return false;
+  if(st.scene==='street')return inGate()||inDoor();
+  if(st.scene!=='room')return false;
+  return onMat()||(st.floor===1&&st.x<44)||(st.floor===2&&st.x<34)||(st.floor===2&&st.x>=50&&st.night);
+}
+// small pixel E key floating and hopping over the hero's head
+function ehint(c,x,y){
+  const X=Math.round(x)-4,Y=Math.round(y)-31-(Math.floor(st.t*3)%2);
+  c.fillStyle='#1b1b1b';c.fillRect(X,Y,9,9);c.fillStyle='#f2f0ea';c.fillRect(X+1,Y+1,7,7);
+  c.fillStyle='#1b1b1b';c.fillRect(X+3,Y+2,1,5);c.fillRect(X+4,Y+2,2,1);c.fillRect(X+4,Y+4,1,1);c.fillRect(X+4,Y+6,2,1);
+}
+// ---- objective shown in the top-right corner
+const taskEl=document.getElementById('task');let taskNow='';
+function taskStep(){
+  let t='';
+  if(st.mode==='play'&&!st.end){
+    if(st.free)t='走出畫布';
+    else if(!st.night)t=st.scene==='street'&&!st.balc?'去學校':'出門上學';
+    else t=st.scene==='street'&&!st.balc?'回家':st.floor===2&&st.scene==='room'?'睡覺':'上樓睡覺';
+  }
+  const v=t?tr(t):'';if(v!==taskNow){taskNow=v;taskEl.textContent=v;taskEl.classList.toggle('on',!!v)}
+}
+// ---------- loop
+let last=0;
+function loop(ts){
+  const dt=Math.min(.05,(ts-last)/1000||0);last=ts;st.t+=dt;
+  const pl=st.mode==='play';
+  const d=!pl||st.end?0:(keys.r?1:0)-(keys.l?1:0),v=pl&&st.free?(keys.d?1:0)-(keys.u?1:0):0;st.moving=d!==0||v!==0;
+  st.walkT=(st.walkT||0)+dt*spd()/SPD;   // walk-cycle clock: slows down with the walking speed
+  const lock=st.fadeAt||st.climb||st.close||st.closeAt;
+  if(st.closeAt&&st.t>=st.closeAt){st.closeAt=0;st.close={img:st.closeImg,t0:st.t,rot:-35};if(st.closeImg==='hola_gold')unlock('gold');say(st.closeImg==='hola_gold'?'是金色包裝的 HOLA！':'買了一罐 HOLA。','')}
+  if(d&&!lock){st.dir=d;
+    if(st.scene==='room')roomMove(d,dt);
+    else if(st.balc){st.x+=d*SPD*dt;if(st.x<BAL[0]){st.x=BAL[0];go(()=>enterRoom(2))}else st.x=Math.min(BAL[1],st.x)}
+    else st.x=st.free?st.x+d*SPD*dt:Math.max(L0+5,Math.min(R0-5,st.x+d*SPD*dt))}
+  if(lock)st.moving=!!st.climb;
+  if(v)st.fy+=v*SPD*dt;
+  if(st.climb)climbStep(dt);
+  if(st.fadeAt){const p=(st.t-st.fadeAt)/.5;if(p>=.5&&st.fadeFn){const f=st.fadeFn;st.fadeFn=null;f()}if(p>=1)st.fadeAt=0}
+  aimStep(dt);{const w=nat.width,tl=st.day===0?0:st.dir*w*.08;st.lead=(st.lead||0)+(tl-(st.lead||0))*(1-Math.exp(-dt/1.1))}
+  if(st.free&&!st.end){
+    if(st.x<L0-4||st.x>R0+4||st.fy<T0||st.fy-20>B0) startEnd();
+    else if(st.t>st.hintAt&&!NQ.cur&&!NQ.q.length){st.hintAt=st.t+10;say('……畫布的邊緣，好像走得出去。','odd')}
+  }
+  if(st.t>st.nextGust){st.gust=st.t;st.nextGust=st.t+5+Math.random()*7}
+  // black screens that stand on their own (opening text, ending text): nothing of the world shows behind them
+  if(st.blackBg){sx.fillStyle='#000';sx.fillRect(0,0,scr.width,scr.height);requestAnimationFrame(loop);return}
+  if(st.end){st.moving=false;drawEnd();requestAnimationFrame(loop);return}
+  if(st.mode==='title')titleStep(dt);
+  if(padEl.dataset.m!==st.mode){padEl.dataset.m=st.mode;padEl.style.display=pl?'flex':'none'}
+  if(pl)triggers();narrStep(dt);taskStep();
+  if(st.scene==='room')renderRoom();else{if(pl)tick(dt,view);render()}
+  if(st.close)drawClose();
+  if(st.fadeAt){const p=(st.t-st.fadeAt)/.5;sx.fillStyle='rgba(0,0,0,'+Math.max(0,1-Math.abs(2*p-1)*1.25).toFixed(3)+')';sx.fillRect(0,0,scr.width,scr.height)}
+  requestAnimationFrame(loop);
+}
+Promise.all(NAMES.map(n=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>{IMG[n]=i;ok()};i.onerror=()=>no(n);i.src='a/'+n+'.png'})))
+ .then(()=>document.fonts.ready).then(()=>{document.getElementById('load').remove();st.seed=(Math.random()*1e9)|0;layout();toTitle();upd();requestAnimationFrame(loop)})
+ .catch(n=>{document.getElementById('load').textContent='素材載入失敗：'+n});
+}
+</script>
+</body>
+</html>
