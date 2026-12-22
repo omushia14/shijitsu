@@ -82,8 +82,11 @@ canvas#scr{position:fixed;inset:0;width:100vw;height:100vh;image-rendering:pixel
 #gal .back{position:fixed;right:24px;top:20px}
 #toast{position:fixed;top:24px;left:50%;transform:translateX(-50%);background:#000;border:4px solid var(--acc);color:var(--acc);padding:10px 20px;font-size:24px;opacity:0;transition:opacity .4s;pointer-events:none}
 #toast.on{opacity:1}
-#task{position:fixed;top:20px;right:24px;font-size:24px;color:var(--ink);text-shadow:0 2px 0 #000;padding-left:18px;border-left:4px solid var(--acc);opacity:0;transition:opacity .4s;pointer-events:none}
+#task{position:fixed;top:20px;right:20px;display:grid;gap:4px;font-size:36px;line-height:1.1;color:var(--ink);background:rgba(0,0,0,.72);padding:12px 22px 14px 18px;border-left:8px solid var(--acc);opacity:0;transition:opacity .4s;pointer-events:none}
+#task small{font-size:24px;color:var(--acc);letter-spacing:.08em}
 #task.on{opacity:1}
+#task.new{animation:tasknew 1.2s steps(6)}
+@keyframes tasknew{0%,32%,66%{background:var(--acc);color:#000}16%,50%,84%,100%{background:rgba(0,0,0,.72);color:var(--ink)}}
 </style>
 <div id="nar"></div>
 <div id="title"><h1 id="ttl"></h1><div class="go" id="tgo"></div><nav><button class="pxb" id="tgal" style="display:none"></button></nav>
@@ -106,7 +109,7 @@ canvas#scr{position:fixed;inset:0;width:100vw;height:100vh;image-rendering:pixel
 <script>
 {
 const N=(p,a,b)=>Array.from({length:b-a+1},(_,i)=>p+(a+i));
-const NAMES=['hero_back_0001','hero_back_0002','hero_back_0003','hero_back_0004','hero_back_0005','hero_back_0006','hero_back_0007','hero_back_0008','hero_front_0001','hero_front_0002','hero_front_0003','hero_front_0004','hero_front_0005','hero_front_0006','hero_front_0007','hero_front_0008','hero_0001','hero_0002','hero_0003','hero_0004','hero_0005','hero_0006','hero_0007','hero_0008','wanted_big','hola','hola_gold','room/backpack','room/alarm','room/lamp','room/book_shelf','room/cloth_shelf','room/working_chair_0004','room/working_table','room/bed_shelf','room/bed_1','room/shoes_shelf','room/eletric_pot','room/top_shelf','room/counter','room/refrige','room/chain_light','room/dinner_chair','room/dinner_table','room/plant','room/house_inside','room/carpet','room/desk','room/family_capture','room/lamp_on_floor','room/shelf','room/sofa','room/tv','room/tvshelf','room/window','lamp_strip_home','warm_glow_home','door_mask','home','win_home','halo_home','gate_mask','halo_bld_far','halo_bld_near','halo_school','win_bld_far','win_bld_near','win_school','school','school_nb','editor','bld_far','bld_near','sky','sky_n','cloud','cloud_n','street','street_sk','grass','grass_flower','bench','bench_sk','trash','trash_lid','trash_sk','wanted','wanted_poop','busstop','busstop_sk','timetable','timetable_sk','graf_sk','vend_sk','vend_empty','vend_gb','vend_de','lamp_sk',
+const NAMES=['room/working_chair_0001','room/working_chair_0003','room/working_chair_0005','room/ev/tv_1','room/ev/tv_2','room/ev/tv_3','room/ev/tv_4','room/ev/tv_5','room/ev/tv_6','room/ev/bed_1','room/ev/bed_2','room/ev/bed_3','room/ev/bed_4','room/ev/bed_5','room/ev/bed_6','room/ev/bed_7','room/ev/carpet_1','room/ev/carpet_2','room/ev/carpet_3','room/ev/carpet_4','room/ev/carpet_5','room/ev/carpet_6','room/ev/carpet_7','room/ev/counter_1','room/ev/counter_2','room/ev/counter_3','room/ev/counter_4','room/ev/counter_5','room/ev/counter_6','room/ev/counter_7','room/ev/dinner_chair_1','room/ev/dinner_chair_2','room/ev/dinner_chair_3','room/ev/dinner_chair_4','room/ev/dinner_chair_5','room/ev/dinner_chair_6','room/ev/dinner_chair_7','room/ev/dinner_table_1','room/ev/dinner_table_2','room/ev/dinner_table_3','room/ev/dinner_table_4','room/ev/plant_1','room/ev/plant_2','room/ev/plant_3','room/ev/plant_4','room/ev/refrige_1','room/ev/refrige_2','room/ev/refrige_3','room/ev/refrige_4','room/ev/refrige_5','room/ev/refrige_6','room/ev/refrige_7','room/ev/shelf_1','room/ev/shelf_2','room/ev/shelf_3','room/ev/shelf_4','room/ev/shelf_5','room/ev/shelf_6','room/ev/shelf_7','room/ev/shelf_8','room/ev/shoes_shelf_1','room/ev/shoes_shelf_2','room/ev/shoes_shelf_3','room/ev/shoes_shelf_4','room/ev/shoes_shelf_5','room/ev/shoes_shelf_6','room/ev/sofa_1','room/ev/sofa_2','room/ev/sofa_3','room/ev/sofa_4','room/ev/sofa_5','room/ev/sofa_6','room/ev/sofa_7','room/ev/top_shelf_1','room/ev/top_shelf_2','room/ev/top_shelf_3','room/ev/top_shelf_4','room/ev/top_shelf_5','room/ev/top_shelf_6','room/ev/top_shelf_7','room/ev/top_shelf_8','room/ev/tvshelf_1','room/ev/tvshelf_2','room/ev/tvshelf_3','room/ev/tvshelf_4','hero_back_0001','hero_back_0002','hero_back_0003','hero_back_0004','hero_back_0005','hero_back_0006','hero_back_0007','hero_back_0008','hero_front_0001','hero_front_0002','hero_front_0003','hero_front_0004','hero_front_0005','hero_front_0006','hero_front_0007','hero_front_0008','hero_0001','hero_0002','hero_0003','hero_0004','hero_0005','hero_0006','hero_0007','hero_0008','wanted_big','hola','hola_gold','room/backpack','room/alarm','room/lamp','room/book_shelf','room/cloth_shelf','room/working_chair_0004','room/working_table','room/bed_shelf','room/bed_1','room/shoes_shelf','room/eletric_pot','room/top_shelf','room/counter','room/refrige','room/chain_light','room/dinner_chair','room/dinner_table','room/plant','room/house_inside','room/carpet','room/desk','room/family_capture','room/lamp_on_floor','room/shelf','room/sofa','room/tv','room/tvshelf','room/window','lamp_strip_home','warm_glow_home','door_mask','home','win_home','halo_home','gate_mask','halo_bld_far','halo_bld_near','halo_school','win_bld_far','win_bld_near','win_school','school','school_nb','editor','bld_far','bld_near','sky','sky_n','cloud','cloud_n','street','street_sk','grass','grass_flower','bench','bench_sk','trash','trash_lid','trash_sk','wanted','wanted_poop','busstop','busstop_sk','timetable','timetable_sk','graf_sk','vend_sk','vend_empty','vend_gb','vend_de','lamp_sk',
  ...N('roof',1,4),...N('tree',1,4),...N('leaf',1,4),...N('pira',1,9),...N('graf_w',1,3),...N('graf_e',1,3),...N('vend_d',1,13),...N('vend_n',1,13),...N('vend_rb',1,4),...N('lamp_d',1,6),...N('lamp_n',1,6),...N('lamp_short',1,4)];
 const IMG={};
 const OWN_DAY=/^(lamp_d|lamp_short|vend_d|vend_empty|vend_gb|sky$|cloud$)/;
@@ -243,6 +246,7 @@ function inCone(px,py){
   return (dx*ux+dy*uy)>=COSA*Math.sqrt(a2);
 }
 function touches(o){
+  if(o.dx||o.dy)o={x:o.x+(o.dx||0),y:o.y+(o.dy||0),w:o.w,h:o.h};
   const px=Math.max(o.x,Math.min(ex(),o.x+o.w)),py=Math.max(o.y,Math.min(ey(),o.y+o.h));
   if((px-ex())**2+(py-ey())**2<NR*NR)return true;
   const sx=Math.max(1,o.w/8),sy=Math.max(1,o.h/12);
@@ -389,7 +393,7 @@ let scale=1,ox=0,oy=0,view={x:0,y:0,w:1,h:1};
 function resize(){
   const d=devicePixelRatio||1,SW=Math.round(innerWidth*d),SH=Math.round(innerHeight*d);
   scr.width=SW;scr.height=SH;
-  const [vw,vh]=VIS[st.day];
+  const [vw,vh]=VIS[st.scene==='room'&&st.day>=3?1:st.day];   // indoors Thu/Fri keep the Tue/Wed zoom
   scale=Math.max(1,Math.floor(Math.min(SW/vw,SH/vh)));
   const w=Math.ceil(SW/scale),h=Math.ceil(SH/scale);
   nat=cv(w,h);nx=nat.getContext('2d');
@@ -486,7 +490,7 @@ function render(){
   for(const o of st.objs) if(T[o.k].row==='wall') drawObjR(o,X(o.x),Y(o.y));
   for(const o of st.objs) if(T[o.k].row==='back') drawObjR(o,X(o.x),Y(o.y));
   // character (placeholder rectangle)
-  if(!st.end&&st.mode==='play'){hero(nx,X(st.x),Y(st.fy),1);if(eAvail())ehint(nx,X(st.x),Y(st.fy))}
+  if(!st.end&&st.mode==='play'){hero(nx,X(st.x),Y(st.fy),1);if(eAvail())ehint(nx,X(st.x),Y(st.fy));else arrowHint(nx,X(st.x),Y(st.fy))}
   if(st.balc) nx.drawImage(tinted('home'),57,106,31,10,X(-43),Y(26),31,10);   // balcony railing in front of the hero
   // front objects
   for(const o of st.objs) if(T[o.k].row==='front') drawObjR(o,X(o.x),Y(o.y));
@@ -518,13 +522,13 @@ function present(camX,camY,w,h){
   if(bd===0){sx.imageSmoothingEnabled=false;sx.drawImage(nat,ox,oy,w*scale,h*scale)}
   else{
     if(!bl.c||bl.c.width!==w||bl.c.height!==h){bl.c=cv(w,h);bl.x=bl.c.getContext('2d');bl.k=cv(w,h);bl.kx=bl.k.getContext('2d')}
-    bl.x.clearRect(0,0,w,h);bl.x.filter='blur('+BLUR[bd]+'px)';bl.x.drawImage(nat,0,0);bl.x.filter='none';
+    bl.x.clearRect(0,0,w,h);bl.x.filter='blur('+BLUR[bd]*(st.scene==='room'?.5:1)+'px)';bl.x.drawImage(nat,0,0);bl.x.filter='none';
     bl.x.globalCompositeOperation='source-atop';bl.x.fillStyle=st.night?'rgba(6,8,18,'+DIM[bd]*1.6+')':'rgba(14,14,20,'+DIM[bd]+')';bl.x.fillRect(0,0,w,h);bl.x.globalCompositeOperation='source-over';
     bl.kx.clearRect(0,0,w,h);bl.kx.drawImage(nat,0,0);bl.kx.globalCompositeOperation='destination-out';bl.kx.drawImage(mk.c,0,0);bl.kx.globalCompositeOperation='source-over';
     sx.imageSmoothingEnabled=true;sx.imageSmoothingQuality='high';sx.drawImage(bl.c,ox,oy,w*scale,h*scale);
     sx.imageSmoothingEnabled=false;sx.drawImage(bl.k,ox,oy,w*scale,h*scale);
   }
-  if(st.hover) outline(st.hover,ox+X(st.hover.x)*scale,oy+Y(st.hover.y)*scale);
+  if(st.hover) outline(st.hover,ox+X(st.hover.x+(st.hover.dx||0))*scale,oy+Y(st.hover.y+(st.hover.dy||0))*scale);
 }
 // thin outline that follows the sprite's own pixels (alpha scan)
 const sil=cv(100,120),silx=sil.getContext('2d',{willReadFrequently:true});
@@ -532,10 +536,10 @@ function outline(o,SX,SY){
   const P=4;let w,h;
   silx.clearRect(0,0,100,120);
   if(o.panel){w=o.w;h=36;silx.fillStyle='#000';silx.fillRect(P,P,w,h)}
-  else if(o.rf){w=o.w;h=o.h;
+  else if(o.rf){w=o.w;h=o.h;const im=o.cur||IMG[o.img];
     if(o.img==='clock')clock(silx,P,P);
-    else if(o.flip){silx.save();silx.translate(P+w,P);silx.scale(-1,1);silx.drawImage(IMG[o.img],0,0);silx.restore()}
-    else silx.drawImage(IMG[o.img],P,P)}
+    else if(o.flip){silx.save();silx.translate(P+w,P);silx.scale(-1,1);silx.drawImage(im,0,0);silx.restore()}
+    else silx.drawImage(im,P,P)}
   else if(o.k==='gate'){w=o.w;h=o.h;silx.drawImage(IMG.gate_mask,P,P)}
   else if(o.k==='door'){w=o.w;h=o.h;silx.drawImage(IMG.door_mask,P,P)}
   else if(o.k==='tear'){w=o.w;h=o.h;silx.drawImage(o.m,P,P)}
@@ -562,7 +566,7 @@ function pick(ev){
   if(st.scene==='room'){
     if(st.climb||st.fadeAt)return null;roomObjsReady();
     let b=null;   // front pieces first, then the smallest piece under the pointer
-    for(const o of ROBJ)if(mxp>=o.x-1&&mxp<o.x+o.w+1&&myp>=o.y-1&&myp<o.y+o.h+1)
+    for(const o of ROBJ)if(mxp>=o.x+(o.dx||0)-1&&mxp<o.x+(o.dx||0)+o.w+1&&myp>=o.y+(o.dy||0)-1&&myp<o.y+(o.dy||0)+o.h+1)
       if(!b||(o.front&&!b.front)||(!!o.front===!!b.front&&o.w*o.h<b.w*b.h))b=o;
     return b;
   }
@@ -585,7 +589,9 @@ scr.addEventListener('click',e=>{
   if(st.close){st.close=null;return}
   if(st.mode!=='play'||st.free||st.closeAt||st.fadeAt) return;
   const o=pick(e); if(!o) return;
-  if(o.rf) return touches(o)?say(o.calm,''):say(far(o.name),'far');
+  if(o.rf){if(touches(o))return say(o.calm,'');
+    if(o.ev){const k='room:'+o.evk;st.seen.add(k);document.getElementById('seen').textContent='目擊 '+st.seen.size;saveSeen(k);return say(REVT[o.evk][1],'odd')}
+    return say(far(o.name),'far')}
   const t=T[o.k];
   if(o.k==='gate'){
     if(!touches(o)) return say('遠處的校門。','far');
@@ -598,7 +604,7 @@ scr.addEventListener('click',e=>{
     return go(enterRoom);
   }
   if(touches(o)){
-    if(o.k==='vend'){o.play=st.t+13/8;st.closeAt=o.play;st.closeImg=Math.random()<GOLD?'hola_gold':'hola';return}
+    if(o.k==='vend')return buyDrink(o);
     if(o.k==='wanted'){st.close={img:'wanted_big',t0:st.t,rot:0};return say(t.calm,'')}
     say(t.calm,'');
   }else if(o.a){
@@ -711,13 +717,13 @@ const FURN=[
 const rc=cv(150,112),rcx=rc.getContext('2d');
 function go(fn){if(st.fadeAt)return;st.fadeAt=st.t;st.fadeFn=fn}
 function enterRoom(fl){
-  st.scene='room';st.balc=false;st.matHint=1;st.hover=null;st.climb=null;
+  st.scene='room';st.balc=false;st.matHint=1;resize();st.hover=null;st.climb=null;
   if(fl===2){st.floor=2;st.x=RM.x2[1]-2;st.fy=RM.f2;st.dir=-1}else{st.floor=1;st.x=RM.x1[1]-4;st.fy=RM.f1;st.dir=-1}
   st.rcy=null;
   if(st.night&&st.mode==='play')trig('home');
 }
 function toStreet(balc){
-  st.scene='street';st.climb=null;st.lead=0;
+  st.scene='street';resize();st.climb=null;st.lead=0;
   if(balc){st.balc=true;st.x=BAL[0]+3;st.fy=BAL_FY;st.dir=1}else{st.balc=false;st.x=DOOR_X;st.fy=FEET;st.dir=1}
   if(!st.night)trig('out');
 }
@@ -734,7 +740,7 @@ const SUP=[[7,92,'side','lo'],[7,66,'back','lo'],[21,66,'side','lo'],[21,46,'fro
 const MAT={x:131,y:90,w:16,h:4};
 function onMat(){return st.scene==='room'&&st.floor===1&&!st.climb&&st.x>=MAT.x&&st.x<=MAT.x+MAT.w}
 function stairs(){
-  if(st.scene==='street'){if(st.balc||st.free||st.fadeAt)return;if(inGate())return gateAct();if(inDoor())return go(enterRoom);return}
+  if(st.scene==='street'){if(st.balc||st.free||st.fadeAt)return;if(inGate())return gateAct();if(inDoor())return go(enterRoom);const v=inVend();if(v)return buyDrink(v);return}
   if(onMat())return go(()=>toStreet(false));
   if(st.scene!=='room'||st.climb||st.fadeAt)return;
   if(st.floor===2&&st.x>=50)return bed();
@@ -785,6 +791,37 @@ const LIGHTS=[
   {t:'bar',x:39,y0:73,y1:86,r:12,f:1}];        // floor lamp strip
 const NIGHT_DIM=.2,FADE=1.5,FLOORS={1:[53,96],2:[6,50]};   // a ring never crosses into the other floor
 let LM=null;
+// ---- indoor events: frame sequences room/ev/<key>_<n>; loop = keeps playing, else stops on the last frame
+const REV={tv:{n:6,loop:1,from:1},bed:{n:7,loop:1,from:0},carpet:{n:7,loop:1,from:0},counter:{n:7,loop:0,from:0},dinner_chair:{n:7,loop:1,from:0},dinner_table:{n:4,loop:0,from:0},plant:{n:4,loop:1,from:0},refrige:{n:7,loop:1,from:0},shelf:{n:8,loop:1,from:0},shoes_shelf:{n:6,loop:0,from:0},sofa:{n:7,loop:0,from:0},top_shelf:{n:8,loop:0,from:0},tvshelf:{n:4,loop:0,from:0}};
+const REVK={'room/tv':'tv','room/bed_1':'bed','room/carpet':'carpet','room/counter':'counter','room/dinner_chair':'dinner_chair','room/dinner_table':'dinner_table','room/plant':'plant','room/refrige':'refrige','room/shelf':'shelf','room/shoes_shelf':'shoes_shelf','room/sofa':'sofa','room/top_shelf':'top_shelf','room/tvshelf':'tvshelf'};
+const XEV={'room/working_chair_0004':'spin','room/lamp_on_floor':'flash','room/lamp':'flash','room/chain_light':'flash','room/eletric_pot':'fly',
+  'room/family_capture':'move','room/alarm':'move','room/backpack':'move','room/book_shelf':'move','room/bed_shelf':'move','room/desk':'move','clock':'move'};
+Object.assign(REVK,XEV);
+const SPIN=['room/working_chair_0004','room/working_chair_0001','room/working_chair_0005','room/working_chair_0003'];
+// where and what to draw for an object that is having an event (null = draw nothing special)
+function evDraw(o){
+  const t=st.t-o.ev.t0;
+  if(o.evk==='spin')return{im:IMG[SPIN[Math.floor(t*4)%4]],dx:0,dy:0};
+  if(o.evk==='fly')return{im:null,dx:0,dy:-Math.round(Math.min(12,t*5)+(t>2.4?Math.sin(t*3)*1.5:0))};
+  if(o.evk==='move'){if(o.ev.dir==null)o.ev.dir=Math.random()<.5?-1:1;return{im:null,dx:o.ev.dir*Math.round(Math.min(5,t*3)),dy:0}}
+  if(o.evk==='flash')return{im:null,dx:0,dy:0};
+  return{im:evFrame(o),dx:0,dy:0};
+}
+function evFrame(o){const d=REV[o.evk],k=Math.floor((st.t-o.ev.t0)*6);
+  const i=d.loop?(k<d.n?k:d.from+(k-d.from)%(d.n-d.from)):Math.min(k,d.n-1);return IMG['room/ev/'+o.evk+'_'+(i+1)]}
+let roomNext=0;
+// indoors is calmer than the street: fewer events at once and longer gaps (per weekday)
+const ROOM_MAXA=[0,1,1,2,3],ROOM_SPAWN=[1e9,60,14,10,7];
+function roomTick(){
+  if(st.mode!=='play'||st.climb)return;roomObjsReady();
+  for(const o of ROBJ)if(o.ev&&touches(o))o.ev=null;        // seen = back to normal
+  if(st.day<1||st.t<roomNext)return;
+  roomNext=st.t+ROOM_SPAWN[st.day]*(.8+Math.random()*.4);
+  if(ROBJ.filter(o=>o.ev).length>=ROOM_MAXA[st.day])return;
+  const c=ROBJ.filter(o=>o.evk&&!o.ev&&!touches(o));
+  if(c.length){const o=c[Math.floor(Math.random()*c.length)];o.ev={t0:st.t}}
+}
+function clearRoomEv(){for(const o of ROBJ)o.ev=null;roomNext=st.t+6}
 // furniture as clickable objects (same rules as the street: white outline inside the view, yellow outside)
 const FNAME={shelf:['書櫃','書和一盆小植物，都是平常的樣子。'],lamp_on_floor:['落地燈','燈條亮著。'],carpet:['地毯','踩起來軟軟的。'],
   sofa:['沙發','坐墊還留著一點凹痕。'],family_capture:['掛畫','色塊拼成的抽象畫。'],window:['窗戶','外面看得到街道。'],
@@ -793,8 +830,8 @@ const FNAME={shelf:['書櫃','書和一盆小植物，都是平常的樣子。']
   plant:['盆栽','葉子有點垂。'],shoes_shelf:['鞋櫃','鞋子排得很整齊。'],desk:['茶几','上面放著幾本雜誌。'],dinner_chair:['餐椅','餐椅。'],
   dinner_table:['餐桌','桌面擦得很乾淨。'],working_chair_0004:['椅子','靠墊有點舊了。'],working_table:['書桌','抽屜裡是平常用的文具。'],
   bed_shelf:['床頭櫃','床頭櫃。'],backpack:['書包','明天要用的課本都裝好了。'],alarm:['鬧鐘','設在每天早上的同一個時間。'],lamp:['檯燈','檯燈。'],book_shelf:['書架','課本和幾本小說。'],cloth_shelf:['衣櫃','制服掛在最外面。'],bed_1:['床','棉被沒有摺。']};
-const ROBJ=FURN.filter(f=>f[0]!=='room/carpet').map(f=>{const key=f[0]==='clock'?'clock':f[0].slice(5),n=FNAME[key]||[key,key];
-  return{rf:1,img:f[0],x:f[1],y:f[2],w:f[0]==='clock'?5:0,h:f[0]==='clock'?5:0,flip:f[4],front:f[3],name:n[0],calm:n[1]}});
+const ROBJ=FURN.map(f=>{const key=f[0]==='clock'?'clock':f[0].slice(5),n=FNAME[key]||[key,key];
+  const o={rf:1,img:f[0],x:f[1],y:f[2],w:f[0]==='clock'?5:0,h:f[0]==='clock'?5:0,flip:f[4],front:f[3],name:n[0],calm:n[1],ev:null,evk:REVK[f[0]]||null};f.robj=o;return o});
 function roomObjsReady(){for(const o of ROBJ)if(!o.w){const im=IMG[o.img];o.w=im.width;o.h=im.height}}
 function lightMaps(){
   if(LM)return LM;
@@ -832,7 +869,9 @@ function renderRoom(){
   // room layer
   rcx.clearRect(0,0,150,112);rcx.drawImage(IMG['room/house_inside'],0,0);
   const fimg=f=>IMG[f[0]];
-  const put=f=>{if(f[0]==='clock')return clock(rcx,f[1],f[2]);const im=fimg(f);
+  const put=f=>{const e=f.robj&&f.robj.ev?evDraw(f.robj):null,ox=e?e.dx:0,oy=e?e.dy:0;
+    if(f.robj){f.robj.dx=ox;f.robj.dy=oy;f.robj.cur=e&&e.im||null}
+    if(f[0]==='clock')return clock(rcx,f[1]+ox,f[2]+oy);const im=e&&e.im?e.im:fimg(f);f=[f[0],f[1]+ox,f[2]+oy,f[3],f[4]];
     if(f[4]){rcx.save();rcx.translate(f[1]+im.width,f[2]);rcx.scale(-1,1);rcx.drawImage(im,0,0);rcx.restore()}else rcx.drawImage(im,f[1],f[2])};
   for(const f of FURN)if(!f[3])put(f);
   // doormat (placeholder until drawn)
@@ -840,7 +879,7 @@ function renderRoom(){
   const c=st.climb;
   if(c){rcx.save();rcx.beginPath();rcx.rect(0,53,150,59);if(c.clip==='both')rcx.rect(0,0,150,46);   // above: only what rises out of the hole, the 2F floor's front edge covers the rest
     rcx.clip();hero(rcx,st.x,st.fy,1,c.face);rcx.restore()}
-  else{hero(rcx,st.x,st.fy,1);if(eAvail())ehint(rcx,st.x,st.fy)}
+  else{hero(rcx,st.x,st.fy,1);if(eAvail())ehint(rcx,st.x,st.fy);else arrowHint(rcx,st.x,st.fy)}
   for(const l of LIGHTS)if(l.fix){rcx.fillStyle='#3e372e';rcx.fillRect(l.x-3,l.y-1,6,1);rcx.fillStyle=st.night?'#fff3d6':'#d8d2c8';rcx.fillRect(l.x-3,l.y,6,1)}
   if(c)rcx.drawImage(flight2(),15,53);   // the right flight stands in front of the hero while climbing
   for(const f of FURN)if(f[3])put(f);
@@ -848,6 +887,10 @@ function renderRoom(){
   if(st.night){const L=lightMaps();rcx.drawImage(L.d,0,0);rcx.drawImage(L.w,0,0)}
   else{rcx.fillStyle='rgba(255,176,96,.08)';rcx.fillRect(0,0,150,112)}
   rcx.globalCompositeOperation='source-over';
+  for(const o of ROBJ)if(o.ev&&o.evk==='flash'&&Math.random()<.6){const cx=o.x+o.w/2,cy=o.y+Math.min(o.h,8)/2,r=10+Math.random()*6;
+    rcx.save();rcx.beginPath();if(o.y>=50)rcx.rect(0,53,150,59);else rcx.rect(0,0,150,50);rcx.clip();rcx.globalCompositeOperation='lighter';
+    for(const [rr,a] of [[r,.25],[r*.6,.45],[r*.3,.8]]){rcx.fillStyle=`rgba(255,250,225,${a})`;rcx.beginPath();rcx.arc(Math.round(cx),Math.round(cy),Math.round(rr),0,7);rcx.fill()}
+    rcx.restore()}
   nx.drawImage(rc,X(0),Y(0));
   present(camX,camY,w,h);
 }
@@ -869,7 +912,27 @@ const I18N={
 '事件':['Strange events','不思議な出来事'],'成就':['Achievements','実績'],'返回':['Back','戻る'],'點擊繼續':['Click to continue','クリックで続ける'],
 '移動':['Move','移動'],'上下樓梯、出門、睡覺':['Stairs, go out, sleep','階段・外出・就寝'],'和環境互動':['Interact with things around you','周りのものを調べる'],
 '星期一':['Monday','月曜日'],'星期二':['Tuesday','火曜日'],'星期三':['Wednesday','水曜日'],'星期四':['Thursday','木曜日'],'星期五':['Friday','金曜日'],
-'放學':['After school','放課後'],
+'放學':['After school','放課後'],'目標':['GOAL','目標'],'買一罐飲料':['Buy a drink','飲み物を買う'],
+'先去買一罐飲料吧。':["I'll grab a drink first.",'先に飲み物を買っていこう。'],
+'終於下課了……坐了一整天，屁股好痛。':['Finally, classes are over... sitting all day really hurts.','やっと授業が終わった……一日中座ってて、お尻が痛い。'],
+'數學聽不懂，英文也聽不懂，還突然來個小考。':["Couldn't follow math, couldn't follow English, and then a surprise quiz.",'数学もわからないし、英語もわからない。おまけに抜き打ちテスト。'],
+'午休睡過頭，下午的課根本沒在聽。':["Overslept at lunch break. Didn't hear a thing all afternoon.",'昼休みに寝すぎて、午後の授業は全然聞いてなかった。'],
+'黑板寫滿又擦掉，擦掉又寫滿……好睏。':['The board fills up, gets wiped, fills up again... so sleepy.','黒板が埋まっては消されて、また埋まって……眠い。'],
+'先下樓吧，門在一樓的右邊。':["Let's head downstairs. The door is on the right side of the first floor.",'とりあえず下に降りよう。玄関は一階の右側だ。'],
+'學校在右邊，沿著圍牆一直走就到了。':['School is to the right. Just follow the wall.','学校は右。塀に沿って歩けば着く。'],
+'早上的街上沒什麼人。':["There's hardly anyone on the street this morning.",'朝の通りには、ほとんど人がいない。'],
+'販賣機的飲料好像又漲價了。':['I think the vending machine raised its prices again.','自販機の飲み物、また値上がりした気がする。'],
+'公車站的時刻表……我好像從來沒看過車準時來。':["The bus timetable... I don't think I've ever seen a bus on time.",'バス停の時刻表……バスが時間どおりに来たのを見たことがない気がする。'],
+'家在左邊，沿著原路走回去就好。':['Home is to the left. Just go back the way I came.','家は左。来た道を戻ればいい。'],
+'天色暗得好快。':['It gets dark so fast.','暗くなるのが早い。'],'肚子有點餓了。':["I'm getting a little hungry.",'ちょっとお腹がすいた。'],
+'算了，先出門再說。':["Whatever. Let's just head out.",'まあいいや、とりあえず出かけよう。'],
+'如果我現在轉頭，後面會是什麼樣子？':['If I turned around right now, what would be behind me?','今振り返ったら、後ろはどうなっているんだろう。'],
+'……還是不要好了。':["...Better not.",'……やっぱりやめておこう。'],
+'路燈、長椅、垃圾桶。':['Streetlight, bench, trash can.','街灯、ベンチ、ゴミ箱。'],
+'我沒在看的時候，它們真的還待在原地嗎？':["When I'm not looking, are they really still there?",'ぼくが見ていないとき、あれは本当にそこにあるんだろうか。'],
+'早上走過的地方，現在又要再走一次。':['The same places I walked this morning, all over again.','朝通った場所を、もう一度歩く。'],
+'路燈一盞一盞亮起來了。':['The streetlights are coming on, one by one.','街灯がひとつずつ灯っていく。'],
+'每一盞，好像都是等我看過去才亮的。':['Each one seems to wait until I look at it before lighting up.','どれも、ぼくが目を向けるのを待ってから灯るみたいだ。'],
 '上了一整天的課。':['A whole day of classes.','一日中、授業だった。'],
 '數學課、英文課，還有一場臨時小考。':['Math, English, and a surprise quiz.','数学、英語、それに抜き打ちの小テスト。'],
 '午休睡得太沉，下午的課幾乎沒聽進去。':['I slept too deeply at lunch and barely heard the afternoon classes.','昼休みに寝すぎて、午後の授業はほとんど頭に入らなかった。'],
@@ -941,7 +1004,24 @@ const I18N={
 '書架':['wall shelf','壁の棚'],'課本和幾本小說。':['Textbooks and a few novels.','教科書と小説が何冊か。'],
 '衣櫃':['wardrobe','クローゼット'],'制服掛在最外面。':['My uniform hangs at the front.','制服が一番手前にかかっている。'],
 // archive names
-'草稿線':['Sketch Lines','下書きの線'],'下沉的路燈':['Sinking Streetlight','沈む街灯'],'空白的販賣機':['Blank Vending Machine','真っ白な自販機'],
+'草稿線':['Sketch Lines','下書きの線'],
+'看著我的電視':['The TV Watching Me','こっちを見るテレビ'],
+'自己轉的椅子':['The Spinning Chair','回る椅子'],'書桌椅自己慢慢轉了起來。':['The desk chair is slowly turning on its own.','机の椅子がひとりでにゆっくり回っている。'],
+'發狂的燈':['Flaring Lights','暴れるライト'],'燈突然亮得刺眼，一閃一閃的。':['The light suddenly blazes, flickering on and off.','明かりが急にまぶしく光って、ちかちかしている。'],
+'起飛的電鍋':['Liftoff Rice Cooker','飛び立つ炊飯器'],'電鍋浮起來了。':['The rice cooker is floating.','炊飯器が浮いている。'],
+'換了位置的東西':['Things That Moved','動いたもの'],'它的位置，好像跟剛才不一樣。':["It doesn't seem to be where it was a moment ago.",'さっきと置いてある場所が違う気がする。'],'電視螢幕上浮出一張臉，眼睛跟著我轉。':['A face floats up on the TV screen. Its eyes follow me.','テレビの画面に顔が浮かんで、目がぼくを追っている。'],
+'棉被底下的東西':['Something Under the Blanket','布団の下の何か'],'棉被底下有東西在動。':['Something is moving under the blanket.','布団の下で何かが動いている。'],
+'蠕動的地毯':['Squirming Rug','うごめくラグ'],'地毯的花紋在慢慢蠕動。':["The rug's pattern is slowly squirming.",'ラグの模様がゆっくりうごめいている。'],
+'滿出來的水槽':['Overflowing Sink','あふれる流し'],'水槽的水滿了出來，流得到處都是。':['The sink has overflowed. Water is everywhere.','流しの水があふれて、あちこちに広がっている。'],
+'彎腰的椅子':['Bowing Chair','おじぎする椅子'],'椅背像人一樣彎下了腰。':['The chair back bends over like a person bowing.','椅子の背もたれが、人みたいに腰を曲げた。'],
+'沉下去的餐桌':['Sinking Table','沈むテーブル'],'餐桌的腳一點一點縮進了地板。':["The table's legs are sinking into the floor, bit by bit.",'テーブルの脚が少しずつ床に沈んでいく。'],
+'雜訊盆栽':['Static Plant','ノイズの鉢植え'],'盆栽的葉子變成了閃爍的雜訊。':["The plant's leaves have turned into flickering static.",'鉢植えの葉がちらつくノイズになっている。'],
+'冰箱裡的住客':['Fridge Resident','冷蔵庫の住人'],'冰箱裡有個白色的東西在探頭。':['Something white is peeking out inside the fridge.','冷蔵庫の中から、白い何かがのぞいている。'],
+'自己換位置的書':['Shuffling Books','勝手に並び替わる本'],'書櫃上的書自己換了位置。':['The books on the shelf have rearranged themselves.','本棚の本が勝手に入れ替わっている。'],
+'走掉的鞋子':['Shoes That Walked Off','いなくなる靴'],'鞋櫃裡的鞋子一雙一雙不見了。':['The shoes in the cabinet are disappearing, pair by pair.','靴箱の靴が一足ずつ消えていく。'],
+'變成方塊的沙發':['Blocky Sofa','四角くなったソファ'],'沙發失去了細節，只剩一塊灰色的方塊。':['The sofa has lost its details. Only a gray block is left.','ソファの細部が消えて、灰色の四角い塊だけになった。'],
+'碎掉的吊櫃':['Crumbling Cabinet','崩れる吊り戸棚'],'吊櫃的門碎成一格一格的像素。':['The cabinet doors are crumbling into pixels.','吊り戸棚の扉が、ひとマスずつ崩れていく。'],
+'縮水的電視櫃':['Shrinking TV Stand','縮むテレビ台'],'電視櫃越縮越小。':['The TV stand keeps getting smaller.','テレビ台がどんどん小さくなっていく。'],'下沉的路燈':['Sinking Streetlight','沈む街灯'],'空白的販賣機':['Blank Vending Machine','真っ白な自販機'],
 '巨大遊戲機':['Giant Game Console','巨大ゲーム機'],'不存在的顏色':["Colors That Don't Exist",'存在しない色'],'看不懂的按鈕':['Unreadable Buttons','読めないボタン'],
 '浮起的蓋子':['Floating Lid','浮かぶフタ'],'傳單上的……':["The Flyer's...",'チラシの……'],'睜眼的塗鴉':['The Graffiti Opens an Eye','目を開けた落書き'],
 '藤蔓開花':['Blooming Vine','咲いたツタ'],'張嘴的藤蔓':['Vine with a Mouth','口を開けるツタ'],'破圖':['Torn Canvas','欠けた画面'],
@@ -992,15 +1072,15 @@ const I18N={
 };
 function tr(s){if(!s||st.lang==='zh')return s;const e=I18N[s];return e?e[st.lang==='en'?0:1]:s}
 function far(name){const n=tr(name);return st.lang==='en'?`The ${n} over there looks normal.`:st.lang==='ja'?`遠くの${n}。特に変わったところはない。`:`遠處的${name}，看起來沒什麼異常。`}
-const SCHOOL=['上了一整天的課。','數學課、英文課，還有一場臨時小考。','午休睡得太沉，下午的課幾乎沒聽進去。','黑板寫滿又擦掉，擦掉又寫滿。'];
+const SCHOOL=['終於下課了……坐了一整天，屁股好痛。','數學聽不懂，英文也聽不懂，還突然來個小考。','午休睡過頭，下午的課根本沒在聽。','黑板寫滿又擦掉，擦掉又寫滿……好睏。'];
 const WDAY=['星期一','星期二','星期三','星期四','星期五'];
 const STORY=['我住在一條很普通的街上。','每天早上沿著同一道圍牆走去學校，傍晚再沿著同一道圍牆走回家。','販賣機、長椅、路燈、牆上的塗鴉——它們每天都在同一個位置。',
   '至少，在我看著它們的時候是這樣。','聽說我們看見的世界，只是光剛好落進眼睛的那一小塊。','那麼，在我沒有看著的地方呢？'];
 const ENDING=['光，只在被看見的時候才存在；','如果世界，也是如此——','那麼那些我們沒有看見的，此刻正被安排成什麼樣子？','你確定，你背後的那條街，還是原本的樣子嗎？','你確定，那些你從沒看過的地方，真的存在嗎？','在視野之外，我們又能確定什麼？'];
 // narration per weekday: wake (bed), out (leaving the house), mid (street x200), gate (x395), pm (after school), bed (evening, 2F)
 const NARR=[
- {wake:['七點十分，鬧鐘準時響了。','又是平常的一天。'],out:['今天天氣不錯。','從家裡走到學校，大概五分鐘。'],mid:['販賣機、長椅、垃圾桶，每天都在同一個位置。','閉著眼睛應該也走得到。'],gate:['到了。','今天也沒有遲到。'],pm:['放學了，回家吧。'],home:['我回來了。','今天上課好累。'],bed:['今天也結束了。']},
- {wake:['醒來的時候，好像有哪裡不一樣。','……只是錯覺吧。'],out:['我只看得到我正看著的地方。','這不是理所當然的嗎？'],mid:['背後的那段路，現在是什麼樣子？','回頭的話，它一定還是原本的樣子。'],gate:['到了。','剛剛經過的東西，我其實沒有每一個都看清楚。'],pm:['回家的路，和早上是同一條。'],home:['終於到家了。','今天的課好長。'],bed:['我看不見的地方，現在還在嗎？']},
+ {wake:['七點十分，鬧鐘準時響了。','又是平常的一天。','先下樓吧，門在一樓的右邊。'],out:['今天天氣不錯。','學校在右邊，沿著圍牆一直走就到了。'],early:['早上的街上沒什麼人。','販賣機的飲料好像又漲價了。'],mid:['販賣機、長椅、垃圾桶，每天都在同一個位置。','閉著眼睛應該也走得到。'],late:['公車站的時刻表……我好像從來沒看過車準時來。'],gate:['到了。','今天也沒有遲到。'],pm:['放學了，回家吧。','家在左邊，沿著原路走回去就好。'],pmmid:['天色暗得好快。','肚子有點餓了。'],home:['我回來了。','今天上課好累。'],bed:['今天也結束了。']},
+ {wake:['醒來的時候，好像有哪裡不一樣。','……只是錯覺吧。','算了，先出門再說。'],out:['我只看得到我正看著的地方。','這不是理所當然的嗎？'],early:['如果我現在轉頭，後面會是什麼樣子？','……還是不要好了。'],mid:['背後的那段路，現在是什麼樣子？','回頭的話，它一定還是原本的樣子。'],late:['路燈、長椅、垃圾桶。','我沒在看的時候，它們真的還待在原地嗎？'],gate:['到了。','剛剛經過的東西，我其實沒有每一個都看清楚。'],pm:['回家的路，和早上是同一條。','早上走過的地方，現在又要再走一次。'],pmmid:['路燈一盞一盞亮起來了。','每一盞，好像都是等我看過去才亮的。'],home:['終於到家了。','今天的課好長。'],bed:['我看不見的地方，現在還在嗎？']},
  {wake:['鬧鐘又響了，和昨天同一個時間。','和前天也是。'],out:['同樣的門，同樣的路。','同樣的我。'],mid:['眼角好像閃過了什麼。','轉過去看，什麼都沒有。'],gate:['今天也到了。','明天也會到的吧。'],pm:['今天和昨天，有什麼不一樣嗎？'],home:['我回來了。','星期三，一週才過了一半。'],bed:['說不出來。']},
  {wake:['第幾天了？','……其實也不重要。'],out:['每天都一樣，所以不用看也知道。','……真的知道嗎？'],mid:['只要我一看過去，它們就會恢復原狀。','像是在等我看它們一樣。'],gate:['這條路，好像越走越短了。','還是我越走越快？'],pm:['明天，大概也一樣。'],home:['回來了。','明天就星期五了。'],bed:['大概。']},
  {wake:['今天特別安靜。','沒有風，也沒有鳥叫。'],out:['整條街安靜得像一幅畫。','……一幅畫？'],mid:['每一塊磚的邊緣，都整齊得不太自然。','好像是被一格一格畫上去的。'],gate:['門打不開。','……這條街，好像是一張畫布。']}];
@@ -1018,7 +1098,8 @@ function narrStep(dt){
 }
 function trig(k){if(st.nf[k])return;st.nf[k]=1;narrate((NARR[st.day]||{})[k])}
 function triggers(){
-  if(st.scene==='street'&&!st.balc&&!st.night&&!st.free){if(st.x>=200)trig('mid');if(st.x>=395&&st.day<4)trig('gate')}
+  if(st.scene==='street'&&!st.balc&&!st.night&&!st.free){if(st.x>=100)trig('early');if(st.x>=200)trig('mid');if(st.x>=310)trig('late');if(st.x>=395&&st.day<4)trig('gate')}
+  if(st.scene==='street'&&!st.balc&&st.night&&st.x<=200)trig('pmmid');
   if(st.scene==='room'&&st.night&&st.floor===2&&!st.climb&&!st.nf.bed){trig('bed');narrate(['在床邊按 E 睡覺。'])}
 }
 // ---- black screens: lines fade in one by one; a click shows them all, the next click moves on
@@ -1062,6 +1143,14 @@ const CAT=[{k:'sketch',name:'草稿線',img:'vend_sk'},{k:'lamp:sink',name:'下�
  {k:'trash:lid',name:'浮起的蓋子',fn:'trash'},{k:'wanted:poop',name:'傳單上的……',img:'wanted_poop'},{k:'graf:nope',name:'NOPE',img:'graf_w3'},
  {k:'graf:eye',name:'睜眼的塗鴉',img:'graf_e1'},{k:'flower:flower',name:'藤蔓開花',img:'grass_flower',crop:[126,0,44,70]},
  {k:'pira:pira',name:'張嘴的藤蔓',img:'pira5',crop:[286,0,40,70]},{k:'tear:tear',name:'破圖',fn:'tear'}];
+const REVT={tv:['看著我的電視','電視螢幕上浮出一張臉，眼睛跟著我轉。'],bed:['棉被底下的東西','棉被底下有東西在動。'],carpet:['蠕動的地毯','地毯的花紋在慢慢蠕動。'],
+  counter:['滿出來的水槽','水槽的水滿了出來，流得到處都是。'],dinner_chair:['彎腰的椅子','椅背像人一樣彎下了腰。'],dinner_table:['沉下去的餐桌','餐桌的腳一點一點縮進了地板。'],
+  plant:['雜訊盆栽','盆栽的葉子變成了閃爍的雜訊。'],refrige:['冰箱裡的住客','冰箱裡有個白色的東西在探頭。'],shelf:['自己換位置的書','書櫃上的書自己換了位置。'],
+  shoes_shelf:['走掉的鞋子','鞋櫃裡的鞋子一雙一雙不見了。'],sofa:['變成方塊的沙發','沙發失去了細節，只剩一塊灰色的方塊。'],
+  spin:['自己轉的椅子','書桌椅自己慢慢轉了起來。'],flash:['發狂的燈','燈突然亮得刺眼，一閃一閃的。'],fly:['起飛的電鍋','電鍋浮起來了。'],move:['換了位置的東西','它的位置，好像跟剛才不一樣。'],
+  top_shelf:['碎掉的吊櫃','吊櫃的門碎成一格一格的像素。'],tvshelf:['縮水的電視櫃','電視櫃越縮越小。']};
+const XIMG={spin:'room/working_chair_0001',flash:'room/lamp_on_floor',fly:'room/eletric_pot',move:'room/family_capture'};
+for(const k in REVT){const d=REV[k];CAT.push({k:'room:'+k,name:REVT[k][0],img:d?'room/ev/'+k+'_'+(d.loop?Math.ceil(d.n/2)+(d.from?1:0):d.n):XIMG[k]})}
 const ACH=[{k:'gold',name:'金色的 HOLA',img:'hola_gold'}];
 function thumb(e,known){
   let c;
@@ -1117,13 +1206,13 @@ function newRun(){
   screen(STORY,{done:()=>screen(CTRL(),{step:0,min:3,done:()=>beginDay(0)})});
 }
 function beginDay(d){
-  st.day=d;st.night=false;st.nf={};st.blackBg=false;NQ.q=[];NQ.cur=null;st.free=false;st.close=null;
+  st.day=d;st.night=false;st.nf={};st.blackBg=false;st.bought=false;clearRoomEv();NQ.q=[];NQ.cur=null;st.free=false;st.close=null;
   for(const o of st.objs){o.a=null;o.keep=0}nextSpawn=st.t+4;keepNext=st.t+6;
   resize();upd();enterRoom(2);st.x=54;st.dir=-1;
   screen([WDAY[d]],{cls:'big',auto:1.8,step:0,done:()=>{st.mode='play';trig('wake')}});
 }
 function afterSchool(){
-  screen([SCHOOL[st.day]],{auto:3,step:0,done:()=>{
+  screen([SCHOOL[st.day]],{auto:3.6,step:0,done:()=>{
     st.mode='play';st.night=true;st.nf={};NQ.q=[];NQ.cur=null;st.scene='street';st.balc=false;st.x=440;st.dir=-1;st.fy=FEET;
     for(const o of st.objs){o.a=null;o.keep=0}nextSpawn=st.t+4;keepNext=st.t+6;upd();trig('pm')}});
 }
@@ -1143,11 +1232,15 @@ document.getElementById('pe').addEventListener('pointerdown',e=>{e.preventDefaul
 // ---- standing ranges for the gate and the front door (street coords)
 function inGate(){return st.scene==='street'&&!st.balc&&st.x>=418&&st.x<=492}
 function inDoor(){return st.scene==='street'&&!st.balc&&st.x>=-44&&st.x<=-14}
-function gateAct(){if(st.night)return say('已經放學了，回家吧。','');if(st.day===4)return freeMode();afterSchool()}
+function gateAct(){if(st.night)return say('已經放學了，回家吧。','');if(!st.bought)return say('先去買一罐飲料吧。','');if(st.day===4)return freeMode();afterSchool()}
+// ---- one can of HOLA every morning before school
+function vendObj(){return st.objs.find(o=>o.k==='vend')}
+function inVend(){const o=vendObj();return o&&st.scene==='street'&&!st.balc&&!st.free&&st.x>=o.x-2&&st.x<=o.x+o.w+2?o:null}
+function buyDrink(o){if(st.closeAt||st.close)return;if(o.a)clearA(o);o.play=st.t+13/8;st.closeAt=o.play;st.closeImg=Math.random()<GOLD?'hola_gold':'hola';st.bought=true}
 // ---- is there something to do with E right here?
 function eAvail(){
   if(st.mode!=='play'||st.climb||st.fadeAt||st.free||st.close||st.closeAt)return false;
-  if(st.scene==='street')return inGate()||inDoor();
+  if(st.scene==='street')return inGate()||inDoor()||!!inVend();
   if(st.scene!=='room')return false;
   return onMat()||(st.floor===1&&st.x<44)||(st.floor===2&&st.x<34)||(st.floor===2&&st.x>=50&&st.night);
 }
@@ -1157,16 +1250,36 @@ function ehint(c,x,y){
   c.fillStyle='#1b1b1b';c.fillRect(X,Y,9,9);c.fillStyle='#f2f0ea';c.fillRect(X+1,Y+1,7,7);
   c.fillStyle='#1b1b1b';c.fillRect(X+3,Y+2,1,5);c.fillRect(X+4,Y+2,2,1);c.fillRect(X+4,Y+4,1,1);c.fillRect(X+4,Y+6,2,1);
 }
+function goDir(){
+  if(st.mode!=='play'||st.free||st.climb||eAvail())return 0;
+  if(st.scene==='street'){if(st.balc)return -1;if(st.night)return st.x>-14?-1:0;
+    if(!st.bought){const o=vendObj(),c=o.x+o.w/2;return st.x<o.x-2?1:st.x>o.x+o.w+2?-1:0}
+    return st.x<418?1:0}
+  if(st.scene!=='room')return 0;
+  if(!st.night)return st.floor===2?-1:1;
+  return st.floor===1?-1:(st.x<50?1:0);
+}
+// Monday only: a small pixel arrow beside the hero's head pointing the way
+function arrowHint(c,x,y){
+  const d=goDir();if(!d||st.day!==0)return;
+  const X=Math.round(x)+d*(7+(Math.floor(st.t*2)%2)),Y=Math.round(y)-15;
+  c.save();c.globalAlpha=.55;c.fillStyle='#f2f0ea';
+  for(let k=0;k<3;k++)c.fillRect(X+d*k,Y+k,1,1),c.fillRect(X+d*k,Y+4-k,1,1);
+  c.restore();
+}
 // ---- objective shown in the top-right corner
 const taskEl=document.getElementById('task');let taskNow='';
 function taskStep(){
   let t='';
   if(st.mode==='play'&&!st.end){
     if(st.free)t='走出畫布';
-    else if(!st.night)t=st.scene==='street'&&!st.balc?'去學校':'出門上學';
+    else if(!st.night)t=st.scene==='street'&&!st.balc?(st.bought?'去學校':'買一罐飲料'):'出門上學';
     else t=st.scene==='street'&&!st.balc?'回家':st.floor===2&&st.scene==='room'?'睡覺':'上樓睡覺';
   }
-  const v=t?tr(t):'';if(v!==taskNow){taskNow=v;taskEl.textContent=v;taskEl.classList.toggle('on',!!v)}
+  const d=t?goDir():0,v=t?tr(t)+(d<0?'  ←':d>0?'  →':''):'';
+  if(v!==taskNow){const fresh=t&&taskNow.split('  ')[0]!==tr(t);taskNow=v;
+    taskEl.innerHTML=v?`<small>${esc(tr('目標'))}</small>${esc(v)}`:'';taskEl.classList.toggle('on',!!v);
+    if(fresh){taskEl.classList.remove('new');void taskEl.offsetWidth;taskEl.classList.add('new')}}
 }
 // ---------- loop
 let last=0;
@@ -1197,7 +1310,7 @@ function loop(ts){
   if(st.mode==='title')titleStep(dt);
   if(padEl.dataset.m!==st.mode){padEl.dataset.m=st.mode;padEl.style.display=pl?'flex':'none'}
   if(pl)triggers();narrStep(dt);taskStep();
-  if(st.scene==='room')renderRoom();else{if(pl)tick(dt,view);render()}
+  if(st.scene==='room'){if(pl)roomTick();renderRoom()}else{if(pl)tick(dt,view);render()}
   if(st.close)drawClose();
   if(st.fadeAt){const p=(st.t-st.fadeAt)/.5;sx.fillStyle='rgba(0,0,0,'+Math.max(0,1-Math.abs(2*p-1)*1.25).toFixed(3)+')';sx.fillRect(0,0,scr.width,scr.height)}
   requestAnimationFrame(loop);
